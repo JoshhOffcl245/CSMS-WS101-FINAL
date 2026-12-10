@@ -1,0 +1,11 @@
+config/local.php
+config/*.bak
+*.bak
+
+uploads/*
+!uploads/.gitkeep
+!uploads/.htaccess
+!uploads/proofs/
+uploads/proofs/*
+!uploads/proofs/.htaccess
+logs/*.log

@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1290" height="790" viewBox="0 0 1290 790" font-family="Segoe UI, Arial, sans-serif">
+<defs><marker id="many" viewBox="0 0 14 14" refX="14" refY="7" markerWidth="14" markerHeight="14" orient="auto"><path d="M0,7 L14,1 M0,7 L14,7 M0,7 L14,13" stroke="#0f172a" stroke-width="1.4" fill="none"/></marker><marker id="one" viewBox="0 0 14 14" refX="0" refY="7" markerWidth="14" markerHeight="14" orient="auto"><path d="M6,1 L6,13" stroke="#0f172a" stroke-width="1.6" fill="none"/></marker></defs>
+<rect width="1290" height="790" fill="#ffffff"/>
+<path d="M300,75 L325,75 L325,97 L350,97" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>customers 1 : N devices</title></path>
+<path d="M620,75 L645,75 L645,119 L670,119" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>devices 1 : N tickets</title></path>
+<path d="M990,75 L965,75 L965,141 L940,141" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>services 1 : N tickets</title></path>
+<path d="M990,305 L955,305 L955,163 L940,163" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>users 1 : N tickets</title></path>
+<path d="M720,370 L720,395 L330,395 L330,487 L350,487" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>tickets 1 : N ticket_notes</title></path>
+<path d="M805,370 L805,420" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>tickets 1 : N ticket_proofs</title></path>
+<path d="M1080,502 L1080,530 L965,530 L965,509 L940,509" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>users 1 : N ticket_proofs</title></path>
+<path d="M1120,502 L1120,690 L315,690 L315,509 L350,509" fill="none" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"><title>users 1 : N ticket_notes</title></path>
+<rect x="30" y="30" width="270" height="176" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M30,64 V38 Q30,30 38,30 H292 Q300,30 300,38 V64 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="42" y="52" font-size="14" font-weight="700" fill="#0f172a">customers</text>
+<text x="42" y="80" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="68" y="80" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="288" y="80" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="68" y="102" font-size="12.5" font-weight="400" fill="#0f172a">full_name</text>
+<text x="288" y="102" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(100)</text>
+<text x="68" y="124" font-size="12.5" font-weight="400" fill="#0f172a">phone</text>
+<text x="288" y="124" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(20)</text>
+<text x="42" y="146" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="68" y="146" font-size="12.5" font-weight="400" fill="#0f172a">email</text>
+<text x="288" y="146" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(120)</text>
+<text x="68" y="168" font-size="12.5" font-weight="400" fill="#0f172a">address</text>
+<text x="288" y="168" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(255)</text>
+<text x="68" y="190" font-size="12.5" font-weight="400" fill="#0f172a">created_at</text>
+<text x="288" y="190" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<rect x="350" y="30" width="270" height="198" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M350,64 V38 Q350,30 358,30 H612 Q620,30 620,38 V64 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="362" y="52" font-size="14" font-weight="700" fill="#0f172a">devices</text>
+<text x="362" y="80" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="388" y="80" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="608" y="80" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="362" y="102" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="388" y="102" font-size="12.5" font-weight="600" fill="#0f172a">customer_id</text>
+<text x="608" y="102" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="388" y="124" font-size="12.5" font-weight="400" fill="#0f172a">device_type</text>
+<text x="608" y="124" font-size="11" text-anchor="end" fill="#64748b">ENUM</text>
+<text x="388" y="146" font-size="12.5" font-weight="400" fill="#0f172a">brand</text>
+<text x="608" y="146" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(50)</text>
+<text x="388" y="168" font-size="12.5" font-weight="400" fill="#0f172a">model</text>
+<text x="608" y="168" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(80)</text>
+<text x="362" y="190" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="388" y="190" font-size="12.5" font-weight="400" fill="#0f172a">serial_number</text>
+<text x="608" y="190" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(80)</text>
+<text x="388" y="212" font-size="12.5" font-weight="400" fill="#0f172a">created_at</text>
+<text x="608" y="212" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<rect x="670" y="30" width="270" height="330" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M670,64 V38 Q670,30 678,30 H932 Q940,30 940,38 V64 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="682" y="52" font-size="14" font-weight="700" fill="#0f172a">tickets</text>
+<text x="682" y="80" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="708" y="80" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="928" y="80" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="682" y="102" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="708" y="102" font-size="12.5" font-weight="400" fill="#0f172a">ticket_code</text>
+<text x="928" y="102" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(20)</text>
+<text x="682" y="124" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="708" y="124" font-size="12.5" font-weight="600" fill="#0f172a">device_id</text>
+<text x="928" y="124" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="682" y="146" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="708" y="146" font-size="12.5" font-weight="600" fill="#0f172a">service_id</text>
+<text x="928" y="146" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="682" y="168" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="708" y="168" font-size="12.5" font-weight="600" fill="#0f172a">technician_id</text>
+<text x="928" y="168" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="708" y="190" font-size="12.5" font-weight="400" fill="#0f172a">issue_description</text>
+<text x="928" y="190" font-size="11" text-anchor="end" fill="#64748b">TEXT</text>
+<text x="708" y="212" font-size="12.5" font-weight="400" fill="#0f172a">status</text>
+<text x="928" y="212" font-size="11" text-anchor="end" fill="#64748b">ENUM</text>
+<text x="708" y="234" font-size="12.5" font-weight="400" fill="#0f172a">priority</text>
+<text x="928" y="234" font-size="11" text-anchor="end" fill="#64748b">ENUM</text>
+<text x="708" y="256" font-size="12.5" font-weight="400" fill="#0f172a">total_cost</text>
+<text x="928" y="256" font-size="11" text-anchor="end" fill="#64748b">DECIMAL(10,2)</text>
+<text x="708" y="278" font-size="12.5" font-weight="400" fill="#0f172a">date_received</text>
+<text x="928" y="278" font-size="11" text-anchor="end" fill="#64748b">DATE</text>
+<text x="708" y="300" font-size="12.5" font-weight="400" fill="#0f172a">due_date</text>
+<text x="928" y="300" font-size="11" text-anchor="end" fill="#64748b">DATE</text>
+<text x="708" y="322" font-size="12.5" font-weight="400" fill="#0f172a">released_at</text>
+<text x="928" y="322" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<text x="708" y="344" font-size="12.5" font-weight="400" fill="#0f172a">created_at</text>
+<text x="928" y="344" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<rect x="990" y="30" width="270" height="154" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M990,64 V38 Q990,30 998,30 H1252 Q1260,30 1260,38 V64 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="1002" y="52" font-size="14" font-weight="700" fill="#0f172a">services</text>
+<text x="1002" y="80" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="1028" y="80" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="1248" y="80" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="1002" y="102" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="1028" y="102" font-size="12.5" font-weight="400" fill="#0f172a">service_name</text>
+<text x="1248" y="102" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(100)</text>
+<text x="1028" y="124" font-size="12.5" font-weight="400" fill="#0f172a">description</text>
+<text x="1248" y="124" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(255)</text>
+<text x="1028" y="146" font-size="12.5" font-weight="400" fill="#0f172a">base_price</text>
+<text x="1248" y="146" font-size="11" text-anchor="end" fill="#64748b">DECIMAL(10,2)</text>
+<text x="1028" y="168" font-size="12.5" font-weight="400" fill="#0f172a">is_active</text>
+<text x="1248" y="168" font-size="11" text-anchor="end" fill="#64748b">TINYINT(1)</text>
+<rect x="990" y="260" width="270" height="242" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M990,294 V268 Q990,260 998,260 H1252 Q1260,260 1260,268 V294 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="1002" y="282" font-size="14" font-weight="700" fill="#0f172a">users</text>
+<text x="1002" y="310" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="1028" y="310" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="1248" y="310" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="1028" y="332" font-size="12.5" font-weight="400" fill="#0f172a">full_name</text>
+<text x="1248" y="332" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(100)</text>
+<text x="1002" y="354" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="1028" y="354" font-size="12.5" font-weight="400" fill="#0f172a">username</text>
+<text x="1248" y="354" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(30)</text>
+<text x="1002" y="376" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="1028" y="376" font-size="12.5" font-weight="400" fill="#0f172a">email</text>
+<text x="1248" y="376" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(120)</text>
+<text x="1028" y="398" font-size="12.5" font-weight="400" fill="#0f172a">password_hash</text>
+<text x="1248" y="398" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(255)</text>
+<text x="1028" y="420" font-size="12.5" font-weight="400" fill="#0f172a">role</text>
+<text x="1248" y="420" font-size="11" text-anchor="end" fill="#64748b">ENUM</text>
+<text x="1028" y="442" font-size="12.5" font-weight="400" fill="#0f172a">profile_photo</text>
+<text x="1248" y="442" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(255)</text>
+<text x="1028" y="464" font-size="12.5" font-weight="400" fill="#0f172a">is_active</text>
+<text x="1248" y="464" font-size="11" text-anchor="end" fill="#64748b">TINYINT(1)</text>
+<text x="1028" y="486" font-size="12.5" font-weight="400" fill="#0f172a">created_at</text>
+<text x="1248" y="486" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<rect x="350" y="420" width="270" height="154" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M350,454 V428 Q350,420 358,420 H612 Q620,420 620,428 V454 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="362" y="442" font-size="14" font-weight="700" fill="#0f172a">ticket_notes</text>
+<text x="362" y="470" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="388" y="470" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="608" y="470" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="362" y="492" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="388" y="492" font-size="12.5" font-weight="600" fill="#0f172a">ticket_id</text>
+<text x="608" y="492" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="362" y="514" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="388" y="514" font-size="12.5" font-weight="600" fill="#0f172a">user_id</text>
+<text x="608" y="514" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="388" y="536" font-size="12.5" font-weight="400" fill="#0f172a">note</text>
+<text x="608" y="536" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(700)</text>
+<text x="388" y="558" font-size="12.5" font-weight="400" fill="#0f172a">created_at</text>
+<text x="608" y="558" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<rect x="670" y="420" width="270" height="242" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M670,454 V428 Q670,420 678,420 H932 Q940,420 940,428 V454 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="682" y="442" font-size="14" font-weight="700" fill="#0f172a">ticket_proofs</text>
+<text x="682" y="470" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="708" y="470" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="928" y="470" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="682" y="492" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="708" y="492" font-size="12.5" font-weight="600" fill="#0f172a">ticket_id</text>
+<text x="928" y="492" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="682" y="514" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="708" y="514" font-size="12.5" font-weight="600" fill="#0f172a">user_id</text>
+<text x="928" y="514" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="682" y="536" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="708" y="536" font-size="12.5" font-weight="400" fill="#0f172a">file_name</text>
+<text x="928" y="536" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(80)</text>
+<text x="708" y="558" font-size="12.5" font-weight="400" fill="#0f172a">media_type</text>
+<text x="928" y="558" font-size="11" text-anchor="end" fill="#64748b">ENUM</text>
+<text x="708" y="580" font-size="12.5" font-weight="400" fill="#0f172a">mime_type</text>
+<text x="928" y="580" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(40)</text>
+<text x="708" y="602" font-size="12.5" font-weight="400" fill="#0f172a">file_size</text>
+<text x="928" y="602" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="708" y="624" font-size="12.5" font-weight="400" fill="#0f172a">caption</text>
+<text x="928" y="624" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(200)</text>
+<text x="708" y="646" font-size="12.5" font-weight="400" fill="#0f172a">created_at</text>
+<text x="928" y="646" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<rect x="30" y="420" width="270" height="132" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<path d="M30,454 V428 Q30,420 38,420 H292 Q300,420 300,428 V454 Z" fill="#eef2ff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="42" y="442" font-size="14" font-weight="700" fill="#0f172a">login_attempts</text>
+<text x="42" y="470" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="68" y="470" font-size="12.5" font-weight="600" fill="#0f172a">id</text>
+<text x="288" y="470" font-size="11" text-anchor="end" fill="#64748b">INT UNSIGNED</text>
+<text x="68" y="492" font-size="12.5" font-weight="400" fill="#0f172a">username</text>
+<text x="288" y="492" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(30)</text>
+<text x="68" y="514" font-size="12.5" font-weight="400" fill="#0f172a">ip_address</text>
+<text x="288" y="514" font-size="11" text-anchor="end" fill="#64748b">VARCHAR(45)</text>
+<text x="68" y="536" font-size="12.5" font-weight="400" fill="#0f172a">attempted_at</text>
+<text x="288" y="536" font-size="11" text-anchor="end" fill="#64748b">DATETIME</text>
+<text x="30" y="572" font-size="13" font-weight="700" fill="#0f172a">Legend</text>
+<text x="30" y="594" font-size="10" font-weight="700" fill="#b45309">PK</text>
+<text x="56" y="594" font-size="12" fill="#0f172a">primary key</text>
+<text x="30" y="612" font-size="10" font-weight="700" fill="#4f46e5">FK</text>
+<text x="56" y="612" font-size="12" fill="#0f172a">foreign key</text>
+<text x="30" y="630" font-size="10" font-weight="700" fill="#0f766e">UQ</text>
+<text x="56" y="630" font-size="12" fill="#0f172a">unique</text>
+<path d="M30,656 H90" stroke="#0f172a" stroke-width="1.4" marker-start="url(#one)" marker-end="url(#many)"/>
+<text x="102" y="660" font-size="12" fill="#0f172a">one-to-many (one side : many side)</text>
+<text x="30" y="728" font-size="12" fill="#64748b">Delete rules: customers → devices, devices → tickets and services → tickets use ON DELETE RESTRICT;</text>
+<text x="30" y="746" font-size="12" fill="#64748b">users → tickets, ticket_notes and ticket_proofs use ON DELETE SET NULL; tickets → ticket_notes and ticket_proofs use ON DELETE CASCADE.</text>
+<text x="30" y="764" font-size="12" fill="#64748b">login_attempts has no foreign key: it records failed logins by username and IP for the 15-minute lockout.</text>
+</svg>

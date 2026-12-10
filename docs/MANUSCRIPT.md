@@ -1,0 +1,386 @@
+# CSMS: Computer Service Management System
+
+**Project Manuscript**
+
+Web Systems and Technologies (WS101) · BSIT · Holy Cross of Davao College
+Instructor: John Mari R. Giducos
+
+**Members**
+
+1. Tamparong, Joshua Ralph
+2. Maudo, Rexter
+3. Obas, Daryl
+4. Avanzado, Joemhay
+5. Dela Cruz, Karl Malone
+
+---
+
+## 1. Introduction
+
+Small computer repair shops often track jobs on paper job slips, notebooks or chat messages. Slips get lost, customers call to ask whether their laptop is ready, and the owner cannot easily see which technician is handling which job, which jobs are overdue, or how much the shop earned in a month.
+
+CSMS (Computer Service Management System) is a web application that replaces those paper records. It stores customers and their devices, records every repair as a ticket, moves each ticket through a fixed set of stages from intake to pickup, and keeps a dated log of every change. It is built with plain PHP, MySQL, HTML and CSS, and runs on XAMPP.
+
+### 1.1 Objectives
+
+General objective: build a secure, database-driven web application that manages the repair workflow of a computer service shop.
+
+Specific objectives:
+
+1. Record customers, their devices and the shop's service price list, with full create, read, update and delete (CRUD) operations.
+2. Track each repair ticket through the stages Pending, Diagnosing, In Repair, Ready for Pickup and Released (or Cancelled), with a progress log of notes and status changes.
+3. Assign tickets to technicians and show each technician their own work queue.
+4. Require photo or video proof of the finished work before a device is marked ready or released.
+5. Give the administrator a dashboard and reports on tickets, revenue, turnaround time and technician workload.
+6. Protect the system with registration, login, password hashing, role-based access, prepared statements, output escaping and CSRF tokens.
+7. Validate every form on the server and handle errors with friendly messages and a log file.
+
+### 1.2 Scope and limitations
+
+- The system is used by shop staff only. Customers do not log in.
+- It runs on a local XAMPP server for the presentation (`http://localhost/csms_ws101/`).
+- Payments are recorded as the ticket's total cost when it is released. The system does not process online payments.
+
+---
+
+## 2. Description of the System and Its Users
+
+### 2.1 Users and roles
+
+| Role | Who | What they can do |
+|---|---|---|
+| **Admin** | Shop owner or manager | Everything a technician can do, plus: approve, disable and delete staff accounts; add, edit and delete services; delete tickets, customers and devices; change any ticket including released and cancelled ones; export tickets to CSV; view reports and the activity log. |
+| **Technician** | Repair staff | View tickets, customers, devices and services; create customers, devices and tickets; claim unassigned tickets; update the status of tickets assigned to them, add notes and upload proof of work; edit their own profile. |
+
+Anyone can open the Register page, but new accounts are created as technicians and stay **pending** until an admin approves them. Admin-only pages redirect technicians to the dashboard with an "Access denied" message, and the attempt is written to the activity log.
+
+### 2.2 Modules
+
+| Module | Description |
+|---|---|
+| Authentication | Register, log in, log out, "remember my username" cookie, 30-minute idle timeout, lockout after 5 failed logins. |
+| Dashboard | Totals for tickets, open and overdue jobs, completed services and customers; a 6-month chart; tickets by status; the admin's unassigned queue or the technician's own queue; quick actions; recent activity, transactions and tickets. |
+| Tickets | List with status tabs, search and filters; create and edit; ticket page with progress stepper, details, assignment, status updates, progress log, proof uploads and a printable job slip; CSV export (admin). |
+| Customers | List with search; create, edit, delete; customer page with their devices and ticket history. |
+| Devices | List with search and filter by type; create, edit, delete. Each device belongs to one customer. |
+| Services | Price list of repair services; admins can add, edit, deactivate and delete services. |
+| Users (admin) | List of staff accounts; approve, disable, edit role and delete. |
+| Reports (admin) | Date-range report: tickets received, repairs completed, revenue, average turnaround, monthly charts, technician performance, top services and device types. Printable. |
+| Activity log (admin) | Shows the latest entries of `logs/activity.log`: logins, failed logins, blocked pages, creates, updates and deletes. |
+| Profile | Edit name and email, upload a profile photo, change password. The light or dark theme is switched from the top bar and saved in a cookie. |
+
+### 2.3 Ticket workflow
+
+Pending → Diagnosing → In Repair → Ready for Pickup → Released. A ticket can be Cancelled at any open stage, but a reason is required. Every status change is saved together with a note in `ticket_notes`, inside a database transaction. A ticket cannot move to Ready for Pickup or Released until at least one proof photo or video has been uploaded. Released and cancelled tickets are locked for technicians.
+
+---
+
+## 3. Database Design
+
+The database `csms_ws101_db` has 8 tables (InnoDB, utf8mb4). It is exported with sample data in `database/csms_ws101.sql`.
+
+### 3.1 Entity relationship diagram
+
+![Entity relationship diagram](erd.png)
+
+The same diagram is available as a vector file in `docs/erd.svg`.
+
+### 3.2 Relationships
+
+| Parent (one) | Child (many) | Foreign key | On delete |
+|---|---|---|---|
+| customers | devices | `devices.customer_id` | RESTRICT: a customer with devices cannot be deleted |
+| devices | tickets | `tickets.device_id` | RESTRICT |
+| services | tickets | `tickets.service_id` | RESTRICT: a service used by tickets cannot be deleted |
+| users | tickets | `tickets.technician_id` | SET NULL: the ticket becomes unassigned |
+| tickets | ticket_notes | `ticket_notes.ticket_id` | CASCADE: notes are deleted with the ticket |
+| users | ticket_notes | `ticket_notes.user_id` | SET NULL |
+| tickets | ticket_proofs | `ticket_proofs.ticket_id` | CASCADE: proof records (and their files) are deleted with the ticket |
+| users | ticket_proofs | `ticket_proofs.user_id` | SET NULL |
+
+When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches it and shows "This customer cannot be deleted because other records still use it." instead of a database error.
+
+### 3.3 Table descriptions
+
+**users**: staff accounts.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK, auto increment | User id |
+| full_name | VARCHAR(100) | required | Display name |
+| username | VARCHAR(30) | UNIQUE | Login name |
+| email | VARCHAR(120) | UNIQUE | Email address |
+| password_hash | VARCHAR(255) | required | Result of `password_hash()`; plain passwords are never stored |
+| role | ENUM('admin','technician') | default technician | Access level |
+| profile_photo | VARCHAR(255) | nullable | File name in `uploads/` |
+| is_active | TINYINT(1) | default 1 | 0 = pending approval or disabled |
+| created_at | DATETIME | default now | When the account was created |
+
+**customers**: people or companies who bring in devices.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK | Customer id |
+| full_name | VARCHAR(100) | required | Name |
+| phone | VARCHAR(20) | required | PH mobile number |
+| email | VARCHAR(120) | UNIQUE, nullable | Email address |
+| address | VARCHAR(255) | nullable | Address |
+| created_at | DATETIME | default now | Date added |
+
+**devices**: units owned by a customer.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK | Device id |
+| customer_id | INT UNSIGNED | FK → customers.id | Owner |
+| device_type | ENUM(Laptop, Desktop, Printer, Monitor, Smartphone, Tablet, Other) | required | Kind of device |
+| brand | VARCHAR(50) | required | Brand |
+| model | VARCHAR(80) | required | Model |
+| serial_number | VARCHAR(80) | UNIQUE, nullable | Serial number |
+| created_at | DATETIME | default now | Date registered |
+
+**services**: the shop's price list.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK | Service id |
+| service_name | VARCHAR(100) | UNIQUE | Name of the repair |
+| description | VARCHAR(255) | nullable | Details |
+| base_price | DECIMAL(10,2) | default 0.00 | Default price used when a ticket's cost is left blank |
+| is_active | TINYINT(1) | default 1 | Inactive services cannot be chosen for new tickets |
+
+**tickets**: one repair job.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK | Ticket id |
+| ticket_code | VARCHAR(20) | UNIQUE | Zero-padded code from the ID, such as CS-000004 |
+| device_id | INT UNSIGNED | FK → devices.id | Device being repaired |
+| service_id | INT UNSIGNED | FK → services.id | Service performed |
+| technician_id | INT UNSIGNED | FK → users.id, nullable | Assigned technician |
+| issue_description | TEXT | required | Problem reported by the customer |
+| status | ENUM(pending, diagnosing, in_repair, ready, released, cancelled) | default pending | Current stage |
+| priority | ENUM(low, normal, urgent) | default normal | Urgency |
+| total_cost | DECIMAL(10,2) | default 0.00 | Amount charged |
+| date_received | DATE | required | Intake date |
+| due_date | DATE | nullable | Promised date; must not be before date_received |
+| released_at | DATETIME | nullable | Set when the ticket is released |
+| created_at | DATETIME | default now | Record creation time |
+
+**ticket_notes**: the progress log of a ticket.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK | Note id |
+| ticket_id | INT UNSIGNED | FK → tickets.id | Ticket |
+| user_id | INT UNSIGNED | FK → users.id, nullable | Who wrote it |
+| note | VARCHAR(700) | required | Status change text and/or note |
+| created_at | DATETIME | default now | When it was written |
+
+**ticket_proofs**: photos and videos of finished work.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK | Proof id |
+| ticket_id | INT UNSIGNED | FK → tickets.id | Ticket |
+| user_id | INT UNSIGNED | FK → users.id, nullable | Uploader |
+| file_name | VARCHAR(80) | UNIQUE | Random file name in `uploads/proofs/` |
+| media_type | ENUM('photo','video') | required | Kind of file |
+| mime_type | VARCHAR(40) | required | Detected type, e.g. image/jpeg |
+| file_size | INT UNSIGNED | required | Size in bytes |
+| caption | VARCHAR(200) | nullable | Optional caption |
+| created_at | DATETIME | default now | Upload time |
+
+**login_attempts**: failed logins, used for the lockout.
+
+| Column | Type | Key / rule | Description |
+|---|---|---|---|
+| id | INT UNSIGNED | PK | Attempt id |
+| username | VARCHAR(30) | indexed | Username that was tried |
+| ip_address | VARCHAR(45) | indexed | Client IP (IPv4 or IPv6) |
+| attempted_at | DATETIME | default now | Time of the attempt |
+
+---
+
+## 4. Screenshots of the Main Pages
+
+All screenshots are in `docs/screenshots/`.
+
+| # | Page | File |
+|---|---|---|
+| 1 | Login | ![Login](screenshots/01_login.png) |
+| 2 | Login with a wrong password | ![Login error](screenshots/02_login_error.png) |
+| 3 | Register | ![Register](screenshots/03_register.png) |
+| 4 | Admin dashboard | ![Admin dashboard](screenshots/04_dashboard_admin.png) |
+| 5 | Ticket list | ![Tickets](screenshots/05_tickets_list.png) |
+| 6 | Ticket search ("acer") | ![Ticket search](screenshots/06_tickets_search.png) |
+| 7 | Ticket details, stepper, progress log and proof upload | ![Ticket view](screenshots/07_ticket_view.png) |
+| 8 | New ticket form | ![Ticket form](screenshots/08_ticket_form.png) |
+| 9 | Customer list | ![Customers](screenshots/09_customers_list.png) |
+| 10 | Customer details with devices and tickets (JOIN) | ![Customer view](screenshots/10_customer_view.png) |
+| 11 | Devices | ![Devices](screenshots/11_devices.png) |
+| 12 | Services | ![Services](screenshots/12_services.png) |
+| 13 | Users (admin) | ![Users](screenshots/13_users.png) |
+| 14 | Reports (admin) | ![Reports](screenshots/14_reports.png) |
+| 15 | Activity log (admin) | ![Activity log](screenshots/15_activity_log.png) |
+| 16 | Profile | ![Profile](screenshots/16_profile.png) |
+| 17 | Server-side validation errors with values kept | ![Validation](screenshots/17_validation_errors.png) |
+| 18 | Technician dashboard (no admin menu) | ![Technician dashboard](screenshots/18_dashboard_technician.png) |
+| 19 | Technician blocked from an admin page | ![Access denied](screenshots/19_access_denied.png) |
+| 20 | Dashboard on a phone | ![Mobile](screenshots/20_dashboard_mobile.png) |
+
+---
+
+## 5. How Each Requirement Is Implemented
+
+### A. PHP programming
+
+| Requirement | Where |
+|---|---|
+| Variables, data types, conditions, loops | Throughout; e.g. `validate()` loops over fields and rules and uses `match`; `header.php` loops over the navigation groups; the dashboard calculates counts and percentages. |
+| Arrays | Associative lookup arrays `TICKET_STATUSES`, `PRIORITIES`, `ROLES`, `DEVICE_TYPES`, `PROOF_TYPES` in `includes/functions.php`; arrays of records from `fetchAll()`; the `$navGroups` array in `includes/header.php`; form data arrays such as `$data` and `$errors`. |
+| Custom functions (at least 5, separate file) | 49 functions in `includes/functions.php` and 13 in `includes/auth.php`, e.g. `validate()`, `clean_input()`, `form_input()`, `find_record()`, `handle_delete()`, `upload_image()`, `log_error()`, `require_admin()`, `can_work_on()`. |
+| Sessions | `includes/auth.php` starts the session; `login_user()` stores the user; `require_login()` protects pages; idle timeout after 30 minutes. |
+| Cookies | `csms_remember_user` (remember username, `pages/login.php`) and `csms_theme` (light or dark theme, `pages/theme.php`). |
+| File handling | Profile photo upload `upload_image()`; proof uploads `upload_proof()` and private streaming in `pages/tickets/media.php`; writing `logs/error.log` and `logs/activity.log`; reading the log in `pages/activity.php`; CSV export in `pages/tickets/export.php`. |
+
+### B. Forms and input handling
+
+| Requirement | Where |
+|---|---|
+| HTML forms processed by PHP | Every `form.php`, `login.php`, `register.php`, `profile.php`, `tickets/view.php`. |
+| GET | Search and filters on every list page (`?q=`, `?status=`, `?priority=`, `?mine=1`), view by id (`view.php?id=5`), edit form (`form.php?id=5`), report range (`reports.php?from=&to=`). |
+| POST | Create, update, login, register, delete, status updates, uploads, theme switch. Delete pages refuse anything but POST. |
+| Sanitizing input | `clean_input()` keeps only expected fields and trims them; `get_id()` accepts only positive integers; select values are checked against the lookup arrays. |
+
+### C. Server-side validation
+
+`validate()` in `includes/functions.php` checks required fields, minimum and maximum length, email format, PH mobile numbers, username and password strength, money amounts and real calendar dates. Pages add rules that depend on the data, such as "due date cannot be earlier than the date received" and "give a reason when cancelling". Errors appear under each field (`field_error()`) or above the form, and `form_input()` refills the values the user typed (screenshot 17).
+
+### D. MySQL database and relationships
+
+8 related tables with primary keys, 9 foreign keys, UNIQUE constraints and suitable types (ENUM, DECIMAL, DATE, DATETIME). JOIN queries: `ticket_list_sql()` joins tickets, devices, customers, services and users; `customers/view.php`, `tickets/view.php`, the dashboard and the reports page also use JOINs and GROUP BY. Exported file: `database/csms_ws101.sql`.
+
+### E. CRUD operations
+
+Full CRUD on customers, devices, services and tickets, plus read, update, delete on users. Lists have search and filters. Deleting asks for confirmation in a dialog before the POST is sent (`delete_button()` and `assets/js/app.js`). The PDO connection is created once in `db()` in `config/database.php`.
+
+### F. Error handling
+
+Every database block is wrapped in `try/catch (PDOException $e)`. Users see friendly messages; the technical details are written to `logs/error.log` by `log_error()`. `display_errors` is turned off and `set_exception_handler()` in `includes/auth.php` catches anything left over. Edge cases handled: empty lists show an empty state, a missing record shows "not found", duplicate values (MySQL error 1062) show a message next to the field, records still in use (error 1451) cannot be deleted, and failed or invalid uploads are rejected with a reason.
+
+### G. Authentication and authorization
+
+Registration (`pages/register.php`), login (`pages/login.php`) and logout (`pages/logout.php`). Passwords are stored with `password_hash()` and checked with `password_verify()`. `require_login()` redirects guests to the login page; `require_admin()` blocks technicians from admin pages; `can_work_on()` limits ticket updates to the assigned technician or an admin. New accounts must be approved, and disabled accounts are signed out on their next click.
+
+### H. Backend security
+
+- Prepared statements with `?` placeholders for every query that uses input. Table names in `find_record()` and `handle_delete()` come from a fixed allow-list.
+- Output escaping with `e()`, a wrapper around `htmlspecialchars()`.
+- CSRF token on every POST form (`csrf_field()`, `verify_csrf()`).
+- `session_regenerate_id(true)` on login; `logout_user()` clears and destroys the session; session cookie is httponly and SameSite=Lax.
+- Login lockout after 5 failed attempts in 15 minutes.
+- Uploads are checked by their real content (`getimagesize`, `finfo`), saved with random names, and `uploads/proofs/` blocks direct access through `.htaccess`.
+- Database settings are kept only in `config/database.php`.
+
+### I. Code and file structure
+
+The folders follow the suggested layout: `index.php`, `config/`, `includes/` (header, footer, functions, auth), `pages/` with one folder per module, `assets/`, `uploads/`, `logs/`, `database/`, `docs/` and `README.md`. Every page reuses `header.php`, `footer.php` and `auth.php` through `require`. Repeated logic is in functions, for example one `handle_delete()` used by all modules and one `form_input()` for all form fields. Short comments explain the important parts: validation, CSRF, uploads, login and role checks, and the transaction in the ticket update.
+
+---
+
+## 6. Test Cases and Results
+
+The full test log is in `docs/TEST_CASES.md`.
+
+Tested on XAMPP (PHP 8.5, MariaDB 10.11) on localhost, first on 2026-11-21.
+
+Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 25 and 38–42 were run again against `http://localhost/csms_ws101/` and all passed. The other cases were last run on 2026-11-21.
+
+| # | Test case | Input | Expected result | Actual result | Pass/Fail |
+|---|-----------|-------|-----------------|---------------|-----------|
+| 1 | Login with correct credentials | admin / Admin@123 | Goes to the dashboard with a welcome message | Redirected to dashboard | Pass |
+| 2 | Login with wrong password | admin / wrongpass | Error message, no access | "Incorrect username or password." | Pass |
+| 3 | SQL injection attempt | `' OR '1'='1` as username | Rejected, no database error shown | "Incorrect username or password." | Pass |
+| 4 | Open a protected page while logged out | /pages/dashboard.php | Redirected to login | Redirected to login.php | Pass |
+| 5 | Technician opens an admin page | /pages/users/index.php as joshua | Blocked and redirected | "Access denied" and redirected to dashboard; attempt logged | Pass |
+| 6 | Register with a weak password | password "abc" | Validation error | "Use at least 8 characters with letters and numbers." | Pass |
+| 7 | Register with a taken username | username "joshua" | Duplicate error next to the field | "This username is already taken." | Pass |
+| 8 | Submit a customer form with empty and invalid fields | blank name, phone "123", email "bad" | One error per field, other values kept | 3 errors shown; address kept | Pass |
+| 9 | Add a customer with a duplicate email | ana.lim@email.com | Friendly duplicate message | "Another customer already uses this email." | Pass |
+| 10 | Create a customer | valid data | Saved and profile page shown | Redirected to customers/view.php | Pass |
+| 11 | Ticket with a due date before the received date | received 11-21, due 11-20 | Validation error | "Due date cannot be earlier than the date received." | Pass |
+| 12 | Create a ticket with a blank cost | service Diagnostics | Cost uses the service base price | Saved with ₱300.00 | Pass |
+| 13 | Change ticket status to Released (after uploading proof) | status = released, note "Paid" | Status updated, released time set, note logged | Note: "Status changed: Ready for Pickup → Released. Paid" | Pass |
+| 14 | Search tickets | q=acer, status=released | Only matching tickets listed | 1 matching ticket | Pass |
+| 15 | Search with no results | customers q=zzz | Empty-state message | "No customers match "zzz"." | Pass |
+| 16 | View a ticket that does not exist | tickets/view.php?id=999 | "Not found" message, no crash | Redirected with "Ticket not found." | Pass |
+| 17 | Delete a ticket | click Delete, confirm | Record removed, list updated | "Ticket deleted." | Pass |
+| 18 | Delete a customer who has devices | customer #1 | Blocked with a friendly message | "cannot be deleted because other records still use it." | Pass |
+| 19 | XSS attempt | name `<script>alert(1)</script>` | Shown as text, not run | Output escaped as `&lt;script&gt;` | Pass |
+| 20 | Forged delete request (bad CSRF token) | POST with csrf_token=nope | Rejected and logged | "Your session expired." Entry in error.log | Pass |
+| 21 | Upload a non-image as a profile photo | .txt file renamed to .jpg | Rejected | "Only JPG, PNG or WEBP images are allowed." | Pass |
+| 22 | Export tickets to CSV (admin) | status=pending | CSV file downloads | File with header and 2 rows | Pass |
+| 23 | Remember username cookie | tick "Remember my username" | Username pre-filled next time | Pre-filled after logout | Pass |
+| 24 | Toggle dark mode | click "Dark mode" | Theme changes and stays after reload | Cookie saved for 1 year | Pass |
+| 25 | Logout | click Log out | Session destroyed, back to login | Redirected to login; dashboard requires login again | Pass |
+| 26 | Mark Ready for Pickup without proof | ticket CS-000002 as rexter | Blocked | "Upload at least one photo or video of the finished work…" | Pass |
+| 27 | Upload proof photo + video + disguised PHP file | proof.png, clip.mp4, fake.jpg | Photo and video saved, fake file rejected | "2 file(s) uploaded. Skipped — fake.jpg…" | Pass |
+| 28 | Upload a 6 MB photo | big.png | Rejected | "photo is too large (max 5 MB)." | Pass |
+| 29 | Open a proof file directly or while logged out | /uploads/proofs/…, media.php as guest | Blocked | 403 / redirected to login | Pass |
+| 30 | Remove the last proof of a Ready ticket | Remove | Blocked | "must keep at least one proof file." | Pass |
+| 31 | Technician updates a ticket assigned to someone else | joshua on rexter's ticket | Blocked and logged | "Only the assigned technician or an admin can update this ticket." | Pass |
+| 32 | Technician opens a released ticket | joshua on CS-000001 | Read-only | "locked. Only an admin can change it." | Pass |
+| 33 | Claim an unassigned ticket | Assign to me | Ticket assigned, note logged | "The ticket is now assigned to you." | Pass |
+| 34 | Cancel a ticket without a reason | status = cancelled, empty note | Validation error | "Give a reason when cancelling a ticket." | Pass |
+| 35 | Log in before admin approval | new account testtech | Refused | "waiting for admin approval or has been disabled." | Pass |
+| 36 | Admin disables a logged-in technician | Disable | User signed out on next click | "Your account is no longer active." | Pass |
+| 37 | 6 wrong passwords in a row | username nobody | Locked for 15 minutes | "Too many failed attempts. Try again in 15 minute(s)." | Pass |
+| 38 | Open README, SQL file or logs in the browser | /README.md, /database/csms_ws101.sql | Blocked | 403 | Pass |
+| 39 | Technician opens the Reports page | /pages/reports.php as joshua | Blocked and redirected | "Access denied" and redirected to dashboard; attempt logged | Pass |
+| 40 | Reports with a preset range | Last 30 days | Totals and charts for that range | Range shows "Last 30 days" | Pass |
+| 41 | Reports with the end date before the start date | from 2026-12-01, to 2026-11-01 | Validation error, default range shown | "The end date cannot be before the start date." | Pass |
+| 42 | Reports with an impossible date | from 2026-02-30 | Validation error | "Enter a valid start date." | Pass |
+
+---
+
+## 7. Challenges Encountered and Lessons Learned
+
+| Challenge | What we did | Lesson learned |
+|---|---|---|
+| Deleting a customer who still had devices caused a database error. | Used `ON DELETE RESTRICT` foreign keys and caught MySQL error 1451 to show a friendly message. | Let the database protect related data, and translate database errors into plain language for users. |
+| Technicians could open admin pages by typing the URL. | Added `require_admin()` at the top of every admin page and logged blocked attempts. | Hiding a menu link is not security; every page must check the role on the server. |
+| Users had to retype the whole form after one mistake. | Built `validate()` and `form_input()` so errors show next to the field and valid values stay. | Good validation is both a security measure and a usability feature. |
+| A file renamed to `.jpg` could pretend to be an image. | Checked the real file content with `getimagesize()` and `finfo`, used random file names, and blocked direct access to the proofs folder. | Never trust the file name or extension sent by the browser. |
+| Tickets were being marked ready with no evidence of the finished repair. | Required at least one proof photo or video before Ready for Pickup or Released. | Business rules belong on the server, not only in the user interface. |
+| A status change and its note could be saved separately if something failed. | Saved both inside one database transaction. | Transactions keep related changes consistent. |
+| Repeated wrong passwords could be used to guess accounts. | Added the `login_attempts` table and a 15-minute lockout after 5 failures. | Security features often need their own table and careful testing. |
+| Dates were off when the server used a different time zone. | Set `Asia/Manila` in PHP and `+08:00` for the MySQL session. | PHP and MySQL must agree on the time zone. |
+| Working as a team of five on the same files. | Kept one header, footer, functions file and connection file, and agreed on naming conventions. | Shared, reusable code makes teamwork easier and reduces bugs. |
+
+---
+
+## 8. Conclusion
+
+CSMS meets the requirements of the WS101 final project: it is a plain PHP and MySQL application with 8 related tables, full CRUD on several tables, JOIN queries, search and filters, server-side validation, error handling with a log file, registration and login with hashed passwords, two roles with access control, prepared statements, output escaping and an organized folder structure. Beyond the minimum, it adds proof-of-completion uploads, a ticket workflow with a progress log, reports, an activity log, CSRF protection and login lockout. All 42 test cases in the test log passed.
+
+---
+
+## Credits
+
+The logo and interface icons come from Lucide (https://lucide.dev). The logo is the `monitor-cog` icon, used under the ISC License; the license text is included in `assets/images/LICENSE-lucide.txt`.
+
+---
+
+## Appendix: How to Run
+
+1. Copy the `csms_ws101` folder to `C:\xampp\htdocs\`.
+2. Start Apache and MySQL in the XAMPP Control Panel.
+3. In phpMyAdmin, create the database `csms_ws101_db`, select it, then import `database/csms_ws101.sql`.
+4. Open `http://localhost/csms_ws101/`.
+
+| Role | Username | Password |
+|---|---|---|
+| Admin | admin | Admin@123 |
+| Technician | joshua | Tech@123 |
+| Technician | rexter | Tech@123 |
