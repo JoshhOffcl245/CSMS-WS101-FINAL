@@ -60,18 +60,24 @@ Anyone can open the Register page, but new accounts are created as technicians a
 |---|---|
 | Authentication | Register, log in, log out, "remember my username" cookie, 30-minute idle timeout, lockout after 5 failed logins. |
 | Dashboard | Totals for tickets, open and overdue jobs, completed services and customers; a 6-month chart; tickets by status; the admin's unassigned queue or the technician's own queue; quick actions; recent activity, transactions and tickets. |
-| Tickets | List with status tabs, search and filters; create and edit; ticket page with progress stepper, details, assignment, status updates, progress log, proof uploads and a printable job slip; CSV export (admin). |
+| Tickets | List with status tabs, search and filters; create and edit; archive and restore (admin, with an Archived tab); ticket page with progress stepper, details, assignment, status updates, progress log, proof uploads and a printable job slip; CSV export (admin). |
 | Customers | List with search; create, edit, delete; customer page with their devices and ticket history. |
 | Devices | List with search and filter by type; create, edit, delete. Each device belongs to one customer. |
 | Services | Price list of repair services; admins can add, edit, deactivate and delete services. |
 | Users (admin) | List of staff accounts; approve, disable, edit role and delete. |
 | Reports (admin) | Date-range report: tickets received, repairs completed, revenue, average turnaround, monthly charts, technician performance, top services and device types. Printable. |
-| Activity log (admin) | Shows the latest entries of `logs/activity.log`: logins, failed logins, blocked pages, creates, updates and deletes. |
+| Activity log (admin) | Shows the latest entries of `logs/activity.log`: logins, failed logins, blocked pages, creates, updates, deletes, and ticket archives and restores. |
 | Profile | Edit name and email, upload a profile photo, change password. The light or dark theme is switched from the top bar and saved in a cookie. |
 
 ### 2.3 Ticket workflow
 
 Pending → Diagnosing → In Repair → Ready for Pickup → Released. A ticket can be Cancelled at any open stage, but a reason is required. Every status change is saved together with a note in `ticket_notes`, inside a database transaction. A ticket cannot move to Ready for Pickup or Released until at least one proof photo or video has been uploaded. Released and cancelled tickets are locked for technicians.
+
+Tickets are never deleted. An admin can **archive** a ticket instead: it is hidden from the ticket list, search, the dashboard, counts and reports, but its notes and proof files are kept. Archived tickets are listed in the admin-only **Archived** tab, are read-only, and can be **restored** to the active list. Both actions are written to the activity log.
+
+### 2.4 Record codes
+
+Every record shows a code built from its ID instead of the raw number: tickets `T-001`, customers `C-001`, devices `D-001`, services `S-001` and users `U-001`. The number is padded to 3 digits and keeps growing after 999 (`T-1000`). The code is saved in its own column when the record is created (`insert_with_code()`), and every search box accepts the code in any form: `T-005`, `t-5` or `5` all find ticket 5.
 
 ---
 
@@ -97,8 +103,11 @@ The same diagram is available as a vector file in `docs/erd.svg`.
 | users | ticket_notes | `ticket_notes.user_id` | SET NULL |
 | tickets | ticket_proofs | `ticket_proofs.ticket_id` | CASCADE: proof records (and their files) are deleted with the ticket |
 | users | ticket_proofs | `ticket_proofs.user_id` | SET NULL |
+| users | tickets | `tickets.archived_by` | SET NULL: the archive record stays, without the user |
 
 When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches it and shows "This customer cannot be deleted because other records still use it." instead of a database error.
+
+The CASCADE rules on `ticket_notes` and `ticket_proofs` never run from the app, because tickets are archived instead of deleted.
 
 ### 3.3 Table descriptions
 
@@ -107,6 +116,7 @@ When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches 
 | Column | Type | Key / rule | Description |
 |---|---|---|---|
 | id | INT UNSIGNED | PK, auto increment | User id |
+| user_code | VARCHAR(20) | UNIQUE | Display code, such as U-001 |
 | full_name | VARCHAR(100) | required | Display name |
 | username | VARCHAR(30) | UNIQUE | Login name |
 | email | VARCHAR(120) | UNIQUE | Email address |
@@ -121,6 +131,7 @@ When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches 
 | Column | Type | Key / rule | Description |
 |---|---|---|---|
 | id | INT UNSIGNED | PK | Customer id |
+| customer_code | VARCHAR(20) | UNIQUE | Display code, such as C-001 |
 | full_name | VARCHAR(100) | required | Name |
 | phone | VARCHAR(20) | required | PH mobile number |
 | email | VARCHAR(120) | UNIQUE, nullable | Email address |
@@ -132,6 +143,7 @@ When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches 
 | Column | Type | Key / rule | Description |
 |---|---|---|---|
 | id | INT UNSIGNED | PK | Device id |
+| device_code | VARCHAR(20) | UNIQUE | Display code, such as D-001 |
 | customer_id | INT UNSIGNED | FK → customers.id | Owner |
 | device_type | ENUM(Laptop, Desktop, Printer, Monitor, Smartphone, Tablet, Other) | required | Kind of device |
 | brand | VARCHAR(50) | required | Brand |
@@ -144,6 +156,7 @@ When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches 
 | Column | Type | Key / rule | Description |
 |---|---|---|---|
 | id | INT UNSIGNED | PK | Service id |
+| service_code | VARCHAR(20) | UNIQUE | Display code, such as S-001 |
 | service_name | VARCHAR(100) | UNIQUE | Name of the repair |
 | description | VARCHAR(255) | nullable | Details |
 | base_price | DECIMAL(10,2) | default 0.00 | Default price used when a ticket's cost is left blank |
@@ -166,6 +179,8 @@ When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches 
 | due_date | DATE | nullable | Promised date; must not be before date_received |
 | released_at | DATETIME | nullable | Set when the ticket is released |
 | created_at | DATETIME | default now | Record creation time |
+| archived_at | DATETIME | nullable, indexed | When the ticket was archived; NULL means active |
+| archived_by | INT UNSIGNED | FK → users.id, nullable | Admin who archived it |
 
 **ticket_notes**: the progress log of a ticket.
 
@@ -239,7 +254,7 @@ All screenshots are in `docs/screenshots/`.
 |---|---|
 | Variables, data types, conditions, loops | Throughout; e.g. `validate()` loops over fields and rules and uses `match`; `header.php` loops over the navigation groups; the dashboard calculates counts and percentages. |
 | Arrays | Associative lookup arrays `TICKET_STATUSES`, `PRIORITIES`, `ROLES`, `DEVICE_TYPES`, `PROOF_TYPES` in `includes/functions.php`; arrays of records from `fetchAll()`; the `$navGroups` array in `includes/header.php`; form data arrays such as `$data` and `$errors`. |
-| Custom functions (at least 5, separate file) | 49 functions in `includes/functions.php` and 13 in `includes/auth.php`, e.g. `validate()`, `clean_input()`, `form_input()`, `find_record()`, `handle_delete()`, `upload_image()`, `log_error()`, `require_admin()`, `can_work_on()`. |
+| Custom functions (at least 5, separate file) | 54 functions in `includes/functions.php` and 13 in `includes/auth.php`, e.g. `validate()`, `clean_input()`, `form_input()`, `find_record()`, `handle_delete()`, `format_code()`, `insert_with_code()`, `upload_image()`, `log_error()`, `require_admin()`, `can_work_on()`. |
 | Sessions | `includes/auth.php` starts the session; `login_user()` stores the user; `require_login()` protects pages; idle timeout after 30 minutes. |
 | Cookies | `csms_remember_user` (remember username, `pages/login.php`) and `csms_theme` (light or dark theme, `pages/theme.php`). |
 | File handling | Profile photo upload `upload_image()`; proof uploads `upload_proof()` and private streaming in `pages/tickets/media.php`; writing `logs/error.log` and `logs/activity.log`; reading the log in `pages/activity.php`; CSV export in `pages/tickets/export.php`. |
@@ -250,7 +265,7 @@ All screenshots are in `docs/screenshots/`.
 |---|---|
 | HTML forms processed by PHP | Every `form.php`, `login.php`, `register.php`, `profile.php`, `tickets/view.php`. |
 | GET | Search and filters on every list page (`?q=`, `?status=`, `?priority=`, `?mine=1`), view by id (`view.php?id=5`), edit form (`form.php?id=5`), report range (`reports.php?from=&to=`). |
-| POST | Create, update, login, register, delete, status updates, uploads, theme switch. Delete pages refuse anything but POST. |
+| POST | Create, update, login, register, delete, archive and restore, status updates, uploads, theme switch. Delete and archive pages refuse anything but POST. |
 | Sanitizing input | `clean_input()` keeps only expected fields and trims them; `get_id()` accepts only positive integers; select values are checked against the lookup arrays. |
 
 ### C. Server-side validation
@@ -263,7 +278,7 @@ All screenshots are in `docs/screenshots/`.
 
 ### E. CRUD operations
 
-Full CRUD on customers, devices, services and tickets, plus read, update, delete on users. Lists have search and filters. Deleting asks for confirmation in a dialog before the POST is sent (`delete_button()` and `assets/js/app.js`). The PDO connection is created once in `db()` in `config/database.php`.
+Full CRUD on customers, devices and services, plus read, update, delete on users. Tickets are created, read and updated, and are archived (a soft delete with `archived_at`) instead of deleted, so their history is never lost; an admin can restore them. Lists have search and filters. Deleting and archiving ask for confirmation in a dialog before the POST is sent (`delete_button()`, `archive_button()` and `assets/js/app.js`). The PDO connection is created once in `db()` in `config/database.php`.
 
 ### F. Error handling
 
@@ -271,7 +286,7 @@ Every database block is wrapped in `try/catch (PDOException $e)`. Users see frie
 
 ### G. Authentication and authorization
 
-Registration (`pages/register.php`), login (`pages/login.php`) and logout (`pages/logout.php`). Passwords are stored with `password_hash()` and checked with `password_verify()`. `require_login()` redirects guests to the login page; `require_admin()` blocks technicians from admin pages; `can_work_on()` limits ticket updates to the assigned technician or an admin. New accounts must be approved, and disabled accounts are signed out on their next click.
+Registration (`pages/register.php`), login (`pages/login.php`) and logout (`pages/logout.php`). Passwords are stored with `password_hash()` and checked with `password_verify()`. `require_login()` redirects guests to the login page; `require_admin()` blocks technicians from admin pages; `can_work_on()` limits ticket updates to the assigned technician or an admin, and blocks everyone from changing an archived ticket. Archiving and restoring (`pages/tickets/archive.php`) are admin only. New accounts must be approved, and disabled accounts are signed out on their next click.
 
 ### H. Backend security
 
@@ -297,6 +312,8 @@ Tested on XAMPP (PHP 8.5, MariaDB 10.11) on localhost, first on 2026-11-21.
 
 Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 25 and 38–42 were run again against `http://localhost/csms_ws101/` and all passed. The other cases were last run on 2026-11-21.
 
+Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run against a local copy of the database with an admin and a technician account (HTTP requests, then the database and `logs/activity.log` were checked) and all passed. Cases 43–64 (form validation update) are listed in `docs/TEST_CASES.md`.
+
 | # | Test case | Input | Expected result | Actual result | Pass/Fail |
 |---|-----------|-------|-----------------|---------------|-----------|
 | 1 | Login with correct credentials | admin / Admin@123 | Goes to the dashboard with a welcome message | Redirected to dashboard | Pass |
@@ -315,7 +332,7 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 | 14 | Search tickets | q=acer, status=released | Only matching tickets listed | 1 matching ticket | Pass |
 | 15 | Search with no results | customers q=zzz | Empty-state message | "No customers match "zzz"." | Pass |
 | 16 | View a ticket that does not exist | tickets/view.php?id=999 | "Not found" message, no crash | Redirected with "Ticket not found." | Pass |
-| 17 | Delete a ticket | click Delete, confirm | Record removed, list updated | "Ticket deleted." | Pass |
+| 17 | Tickets can no longer be deleted | look for Delete on the ticket list and ticket page | No Delete button; `tickets/delete.php` removed | Only Archive is shown (see cases 70–78) | Pass |
 | 18 | Delete a customer who has devices | customer #1 | Blocked with a friendly message | "cannot be deleted because other records still use it." | Pass |
 | 19 | XSS attempt | name `<script>alert(1)</script>` | Shown as text, not run | Output escaped as `&lt;script&gt;` | Pass |
 | 20 | Forged delete request (bad CSRF token) | POST with csrf_token=nope | Rejected and logged | "Your session expired." Entry in error.log | Pass |
@@ -341,6 +358,23 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 | 40 | Reports with a preset range | Last 30 days | Totals and charts for that range | Range shows "Last 30 days" | Pass |
 | 41 | Reports with the end date before the start date | from 2026-12-01, to 2026-11-01 | Validation error, default range shown | "The end date cannot be before the start date." | Pass |
 | 42 | Reports with an impossible date | from 2026-02-30 | Validation error | "Enter a valid start date." | Pass |
+| 65 | Ticket list shows codes | Tickets page | Codes like T-005, no old CS- codes | T-001 … T-007 shown | Pass |
+| 66 | Codes on the other lists | Customers, Devices, Services, Users | C-, D-, S-, U- codes shown | C-001, D-001, S-001, U-001 shown | Pass |
+| 67 | Search a ticket by code | q = T-005, t-5, 5 | Ticket 5 found each time | T-005 listed for all three | Pass |
+| 68 | Search a customer by code | q = c-2 | Customer 2 found | C-002 listed | Pass |
+| 69 | Dropdowns show codes | New ticket form | Device and service options start with their code | "D-001 · …", "S-001 · …" | Pass |
+| 70 | Archive a ticket (admin) | Archive on T-005, confirm | Hidden from the list, search and dashboard; archived time and admin saved | "Ticket T-005 archived. An admin can restore it from the Archived tab." | Pass |
+| 71 | Archive is logged | Activity log | Entry with user and time | "admin (admin) \| Archived ticket T-005" | Pass |
+| 72 | Archived tab | Tickets → Archived as admin | Archived tickets with date, archived by and Restore | T-005, "System Administrator", Restore button | Pass |
+| 73 | Open an archived ticket | tickets/view.php?id=5 | Archived banner; no edit, status or assignment controls | Banner shown, controls hidden | Pass |
+| 74 | Change an archived ticket | POST a status update / open the edit form | Blocked, nothing changed | Status POST: "This ticket is archived. An admin must restore it before it can be changed."; edit form redirects back; status unchanged | Pass |
+| 75 | Technician archives or restores | POST to tickets/archive.php as rexter | Refused | "Access denied" and redirected; ticket unchanged | Pass |
+| 76 | Technician opens the Archived tab | tickets/index.php?archived=1 as rexter | No Archived tab, no archived tickets | Normal active list shown | Pass |
+| 77 | Archive through a GET link | tickets/archive.php?id=5&action=archive | Not archived (POST only) | Redirected; ticket still active | Pass |
+| 78 | Restore a ticket (admin) | Restore on T-005, confirm | Back in lists and counts; logged | "Ticket T-005 restored."; "Restored ticket T-005" in the log | Pass |
+| 79 | New records get codes | add a customer and a ticket | Next codes assigned on save | C-006 and the next T- code saved | Pass |
+| 80 | Migration on an existing database | old schema + migration file, with a ticket id 1000 | Codes backfilled, nothing truncated | T-001 … T-007 and T-1000; fresh install from csms_ws101.sql also works | Pass |
+| 81 | Automated code and validation checks | tests/validation_test.php (100 checks) | All checks pass | 100 PASS, 0 FAIL | Pass |
 
 ---
 
@@ -356,13 +390,15 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 | A status change and its note could be saved separately if something failed. | Saved both inside one database transaction. | Transactions keep related changes consistent. |
 | Repeated wrong passwords could be used to guess accounts. | Added the `login_attempts` table and a 15-minute lockout after 5 failures. | Security features often need their own table and careful testing. |
 | Dates were off when the server used a different time zone. | Set `Asia/Manila` in PHP and `+08:00` for the MySQL session. | PHP and MySQL must agree on the time zone. |
+| Deleting a ticket also deleted its notes and proof photos, so the shop lost the repair history. | Replaced delete with archiving: an `archived_at` column hides the ticket everywhere, and an admin can restore it. Every ticket query was checked to add the filter. | A soft delete keeps records safe, but every list and count must remember to filter it. |
+| Raw ID numbers looked unprofessional and were hard to say over the phone. | Gave every record a short code (T-005, C-012) saved in its own column, and made search accept any form of it. | Small details like readable codes make a system easier to use at the counter. |
 | Working as a team of five on the same files. | Kept one header, footer, functions file and connection file, and agreed on naming conventions. | Shared, reusable code makes teamwork easier and reduces bugs. |
 
 ---
 
 ## 8. Conclusion
 
-CSMS meets the requirements of the WS101 final project: it is a plain PHP and MySQL application with 8 related tables, full CRUD on several tables, JOIN queries, search and filters, server-side validation, error handling with a log file, registration and login with hashed passwords, two roles with access control, prepared statements, output escaping and an organized folder structure. Beyond the minimum, it adds proof-of-completion uploads, a ticket workflow with a progress log, reports, an activity log, CSRF protection and login lockout. All 42 test cases in the test log passed.
+CSMS meets the requirements of the WS101 final project: it is a plain PHP and MySQL application with 8 related tables, full CRUD on several tables, JOIN queries, search and filters, server-side validation, error handling with a log file, registration and login with hashed passwords, two roles with access control, prepared statements, output escaping and an organized folder structure. Beyond the minimum, it adds proof-of-completion uploads, a ticket workflow with a progress log, ticket archiving with restore, readable record codes, reports, an activity log, CSRF protection and login lockout. All 81 test cases in the test log passed.
 
 ---
 
@@ -378,6 +414,8 @@ The logo and interface icons come from Lucide (https://lucide.dev). The logo is 
 2. Start Apache and MySQL in the XAMPP Control Panel.
 3. In phpMyAdmin, create the database `csms_ws101_db`, select it, then import `database/csms_ws101.sql`.
 4. Open `http://localhost/csms_ws101/`.
+
+To upgrade a database created before 2026-12-11, import `database/migrations/2026_12_11_prefixed_codes_and_ticket_archive.sql` once instead of step 3. It adds the record codes and ticket archiving without deleting data.
 
 | Role | Username | Password |
 |---|---|---|

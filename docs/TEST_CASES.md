@@ -6,6 +6,8 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 
 Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://localhost/csms_ws101/` (HTTP form posts, then the database was checked so only valid records were saved) and all passed. Case 64 is the automated rule check, run with `C:\xampp\php\php.exe tests/validation_test.php`.
 
+Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run against a local copy of the database with an admin and a technician account (HTTP requests, then the database and `logs/activity.log` were checked) and all passed.
+
 | # | Test case | Input | Expected result | Actual result | Pass/Fail |
 |---|-----------|-------|-----------------|---------------|-----------|
 | 1 | Login with correct credentials | admin / Admin@123 | Goes to the dashboard with a welcome message | Redirected to dashboard | Pass |
@@ -24,7 +26,7 @@ Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://l
 | 14 | Search tickets | q=acer, status=released | Only matching tickets listed | 1 matching ticket | Pass |
 | 15 | Search with no results | customers q=zzz | Empty-state message | "No customers match "zzz"." | Pass |
 | 16 | View a ticket that does not exist | tickets/view.php?id=999 | "Not found" message, no crash | Redirected with "Ticket not found." | Pass |
-| 17 | Delete a ticket | click Delete, confirm | Record removed, list updated | "Ticket deleted." | Pass |
+| 17 | Tickets can no longer be deleted | look for Delete on the ticket list and ticket page | No Delete button; `tickets/delete.php` removed | Only Archive is shown (see cases 70–78) | Pass |
 | 18 | Delete a customer who has devices | customer #1 | Blocked with a friendly message | "cannot be deleted because other records still use it." | Pass |
 | 19 | XSS attempt | name `<script>alert(1)</script>` | Shown as text, not run | Output escaped as `&lt;script&gt;` | Pass |
 | 20 | Forged delete request (bad CSRF token) | POST with csrf_token=nope | Rejected and logged | "Your session expired." Entry in error.log | Pass |
@@ -72,3 +74,20 @@ Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://l
 | 62 | Impossible promised date | 2026-04-31 | Validation error | "Promised date must be a real calendar date with a 4-digit year." | Pass |
 | 63 | Valid ticket dates and boundaries | received today + promised today; received yesterday + no promised date; promised 9999-12-31 | All saved | All three saved | Pass |
 | 64 | Automated validation rule check | tests/validation_test.php (86 checks: emails, brands, models, serials, device types, dates) | All checks pass | 86 PASS, 0 FAIL | Pass |
+| 65 | Ticket list shows codes | Tickets page | Codes like T-005, no old CS- codes | T-001 … T-007 shown | Pass |
+| 66 | Codes on the other lists | Customers, Devices, Services, Users | C-, D-, S-, U- codes shown | C-001, D-001, S-001, U-001 shown | Pass |
+| 67 | Search a ticket by code | q = T-005, t-5, 5 | Ticket 5 found each time | T-005 listed for all three | Pass |
+| 68 | Search a customer by code | q = c-2 | Customer 2 found | C-002 listed | Pass |
+| 69 | Dropdowns show codes | New ticket form | Device and service options start with their code | "D-001 · …", "S-001 · …" | Pass |
+| 70 | Archive a ticket (admin) | Archive on T-005, confirm | Hidden from the list, search and dashboard; archived time and admin saved | "Ticket T-005 archived. An admin can restore it from the Archived tab." | Pass |
+| 71 | Archive is logged | Activity log | Entry with user and time | "admin (admin) \| Archived ticket T-005" | Pass |
+| 72 | Archived tab | Tickets → Archived as admin | Archived tickets with date, archived by and Restore | T-005, "System Administrator", Restore button | Pass |
+| 73 | Open an archived ticket | tickets/view.php?id=5 | Archived banner; no edit, status or assignment controls | Banner shown, controls hidden | Pass |
+| 74 | Change an archived ticket | POST a status update / open the edit form | Blocked, nothing changed | Status POST: "This ticket is archived. An admin must restore it before it can be changed."; edit form redirects back; status unchanged | Pass |
+| 75 | Technician archives or restores | POST to tickets/archive.php as rexter | Refused | "Access denied" and redirected; ticket unchanged | Pass |
+| 76 | Technician opens the Archived tab | tickets/index.php?archived=1 as rexter | No Archived tab, no archived tickets | Normal active list shown | Pass |
+| 77 | Archive through a GET link | tickets/archive.php?id=5&action=archive | Not archived (POST only) | Redirected; ticket still active | Pass |
+| 78 | Restore a ticket (admin) | Restore on T-005, confirm | Back in lists and counts; logged | "Ticket T-005 restored."; "Restored ticket T-005" in the log | Pass |
+| 79 | New records get codes | add a customer and a ticket | Next codes assigned on save | C-006 and the next T- code saved | Pass |
+| 80 | Migration on an existing database | old schema + migration file, with a ticket id 1000 | Codes backfilled, nothing truncated | T-001 … T-007 and T-1000; fresh install from csms_ws101.sql also works | Pass |
+| 81 | Automated code and validation checks | tests/validation_test.php (100 checks) | All checks pass | 100 PASS, 0 FAIL | Pass |
