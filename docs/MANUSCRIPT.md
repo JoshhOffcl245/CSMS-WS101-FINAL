@@ -309,7 +309,7 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 | 8 | Submit a customer form with empty and invalid fields | blank name, phone "123", email "bad" | One error per field, other values kept | 3 errors shown; address kept | Pass |
 | 9 | Add a customer with a duplicate email | ana.lim@email.com | Friendly duplicate message | "Another customer already uses this email." | Pass |
 | 10 | Create a customer | valid data | Saved and profile page shown | Redirected to customers/view.php | Pass |
-| 11 | Ticket with a due date before the received date | received 11-21, due 11-20 | Validation error | "Due date cannot be earlier than the date received." | Pass |
+| 11 | Ticket with a due date before the received date | received 11-21, due 11-20 | Validation error | "Promised date cannot be earlier than the date received." | Pass |
 | 12 | Create a ticket with a blank cost | service Diagnostics | Cost uses the service base price | Saved with ₱300.00 | Pass |
 | 13 | Change ticket status to Released (after uploading proof) | status = released, note "Paid" | Status updated, released time set, note logged | Note: "Status changed: Ready for Pickup → Released. Paid" | Pass |
 | 14 | Search tickets | q=acer, status=released | Only matching tickets listed | 1 matching ticket | Pass |

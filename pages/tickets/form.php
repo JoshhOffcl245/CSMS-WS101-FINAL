@@ -5,6 +5,9 @@ require_login();
 $id = get_id();
 $isEdit = $id > 0;
 $errors = [];
+$today = date('Y-m-d');
+$futureMessage = 'Date received cannot be in the future. Use today or an earlier date.';
+$orderMessage = 'Promised date cannot be earlier than the date received.';
 $data = [
     'device_id' => (string) get_id('device_id'), 'service_id' => '', 'technician_id' => '',
     'priority' => 'normal', 'issue_description' => '', 'total_cost' => '',
@@ -15,7 +18,13 @@ if ($data['device_id'] === '0') {
 }
 
 if ($isEdit) {
-    $ticket = find_record('tickets', $id);
+    try {
+        $ticket = find_record('tickets', $id);
+    } catch (PDOException $e) {
+        log_error("Loading ticket #$id for editing failed", $e);
+        flash('error', 'Could not load the ticket right now. Please try again.');
+        redirect('pages/tickets/index.php');
+    }
     if (!$ticket) {
         flash('error', 'Ticket not found.');
         redirect('pages/tickets/index.php');
@@ -69,11 +78,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'priority'          => ['required', 'in:' . implode(',', array_keys(PRIORITIES))],
         'issue_description' => ['required', 'min:5', 'max:1000'],
         'total_cost'        => ['money'],
-        'date_received'     => ['required', 'date'],
-        'due_date'          => ['date'],
+        'date_received'     => ['required:Date received', 'date'],
+        'due_date'          => ['date:Promised date'],
     ]);
-    if (!$errors && $data['due_date'] !== '' && $data['due_date'] < $data['date_received']) {
-        $errors['due_date'] = 'Due date cannot be earlier than the date received.';
+    // Y-m-d strings compare correctly as text once both have passed the date rule.
+    if (!isset($errors['date_received']) && $data['date_received'] > $today) {
+        $errors['date_received'] = $futureMessage;
+    }
+    if (!isset($errors['date_received']) && !isset($errors['due_date']) && $data['due_date'] !== '' && $data['due_date'] < $data['date_received']) {
+        $errors['due_date'] = $orderMessage;
     }
 
     if (!$errors) {
@@ -129,7 +142,7 @@ require __DIR__ . '/../../includes/header.php';
     <div class="alert alert-info">Add a customer and their device first. <a href="<?= e(url('pages/customers/form.php')) ?>">Add customer</a></div>
 <?php endif; ?>
 
-<form method="post" class="card form-card" novalidate data-prices="<?= e(json_encode(array_map('floatval', $servicePrices))) ?>">
+<form method="post" class="card form-card" novalidate data-validate data-prices="<?= e(json_encode(array_map('floatval', $servicePrices))) ?>">
     <?= csrf_field() ?>
     <?php if (!empty($errors['form'])): ?><div class="alert alert-error"><?= e($errors['form']) ?></div><?php endif; ?>
 
@@ -140,8 +153,8 @@ require __DIR__ . '/../../includes/header.php';
             <p class="section-links">Not listed? <a href="<?= e(url('pages/customers/form.php')) ?>">Add customer</a> · <a href="<?= e(url('pages/devices/form.php')) ?>">Add device</a></p>
         </div>
         <div class="form-grid">
-            <div class="field-wide"><?= form_select('device_id', 'Customer device', $deviceOptions, $data, $errors, 'Select a device') ?></div>
-            <?= form_textarea('issue_description', 'Reported issue', $data, $errors, 'maxlength="1000" placeholder="e.g. Laptop does not power on after a liquid spill"') ?>
+            <div class="field-wide"><?= form_select('device_id', 'Customer device', $deviceOptions, $data, $errors, 'Select a device', 'required') ?></div>
+            <?= form_textarea('issue_description', 'Reported issue', $data, $errors, 'required maxlength="1000" placeholder="e.g. Laptop does not power on after a liquid spill"') ?>
         </div>
     </div>
 
@@ -151,7 +164,7 @@ require __DIR__ . '/../../includes/header.php';
             <p>The repair to perform and who will handle it.</p>
         </div>
         <div class="form-grid">
-            <div class="field-wide"><?= form_select('service_id', 'Service', $serviceOptions, $data, $errors, 'Select a service') ?></div>
+            <div class="field-wide"><?= form_select('service_id', 'Service', $serviceOptions, $data, $errors, 'Select a service', 'required') ?></div>
             <?= form_select('technician_id', 'Assigned technician', $technicianOptions, $data, $errors, 'Unassigned') ?>
             <?= form_select('priority', 'Priority', PRIORITIES, $data, $errors) ?>
         </div>
@@ -165,8 +178,8 @@ require __DIR__ . '/../../includes/header.php';
         <div class="form-grid">
             <?= form_input('total_cost', 'Total cost (₱)', $data, $errors, 'number', 'step="0.01" min="0" placeholder="Uses service price" inputmode="decimal"') ?>
             <span class="grid-spacer" aria-hidden="true"></span>
-            <?= form_input('date_received', 'Date received', $data, $errors, 'date') ?>
-            <?= form_input('due_date', 'Promised date (optional)', $data, $errors, 'date') ?>
+            <?= form_input('date_received', 'Date received', $data, $errors, 'date', 'required max="' . $today . '" data-max-msg="' . e($futureMessage) . '"') ?>
+            <?= form_input('due_date', 'Promised date (optional)', $data, $errors, 'date', 'min="' . e($data['date_received']) . '" data-after="date_received" data-after-msg="' . e($orderMessage) . '"') ?>
         </div>
     </div>
 

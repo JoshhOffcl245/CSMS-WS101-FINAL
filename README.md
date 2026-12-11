@@ -100,7 +100,7 @@ csms_ws101/
     ├── MANUSCRIPT.md     project manuscript (final version)
     ├── erd.svg / erd.png entity relationship diagram
     ├── screenshots/      main pages
-    ├── TEST_CASES.md     test log (42 cases)
+    ├── TEST_CASES.md     test log (64 cases)
     └── DEPLOYMENT.md     optional online hosting
 ```
 

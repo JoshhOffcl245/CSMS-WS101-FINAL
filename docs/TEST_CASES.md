@@ -4,6 +4,8 @@ Tested on XAMPP (PHP 8.5, MariaDB 10.11) on localhost, first on 2026-11-21.
 
 Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 25 and 38–42 were run again against `http://localhost/csms_ws101/` and all passed. The other cases were last run on 2026-11-21.
 
+Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://localhost/csms_ws101/` (HTTP form posts, then the database was checked so only valid records were saved) and all passed. Case 64 is the automated rule check, run with `C:\xampp\php\php.exe tests/validation_test.php`.
+
 | # | Test case | Input | Expected result | Actual result | Pass/Fail |
 |---|-----------|-------|-----------------|---------------|-----------|
 | 1 | Login with correct credentials | admin / Admin@123 | Goes to the dashboard with a welcome message | Redirected to dashboard | Pass |
@@ -16,7 +18,7 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 | 8 | Submit a customer form with empty and invalid fields | blank name, phone "123", email "bad" | One error per field, other values kept | 3 errors shown; address kept | Pass |
 | 9 | Add a customer with a duplicate email | ana.lim@email.com | Friendly duplicate message | "Another customer already uses this email." | Pass |
 | 10 | Create a customer | valid data | Saved and profile page shown | Redirected to customers/view.php | Pass |
-| 11 | Ticket with a due date before the received date | received 11-21, due 11-20 | Validation error | "Due date cannot be earlier than the date received." | Pass |
+| 11 | Ticket with a due date before the received date | received 11-21, due 11-20 | Validation error | "Promised date cannot be earlier than the date received." | Pass |
 | 12 | Create a ticket with a blank cost | service Diagnostics | Cost uses the service base price | Saved with ₱300.00 | Pass |
 | 13 | Change ticket status to Released (after uploading proof) | status = released, note "Paid" | Status updated, released time set, note logged | Note: "Status changed: Ready for Pickup → Released. Paid" | Pass |
 | 14 | Search tickets | q=acer, status=released | Only matching tickets listed | 1 matching ticket | Pass |
@@ -48,3 +50,25 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 | 40 | Reports with a preset range | Last 30 days | Totals and charts for that range | Range shows "Last 30 days" | Pass |
 | 41 | Reports with the end date before the start date | from 2026-12-01, to 2026-11-01 | Validation error, default range shown | "The end date cannot be before the start date." | Pass |
 | 42 | Reports with an impossible date | from 2026-02-30 | Validation error | "Enter a valid start date." | Pass |
+| 43 | Two customers with the same address | "Matina, Davao City" for two new customers | Both saved | Both saved, no duplicate error | Pass |
+| 44 | Customer email with characters after the extension | jun@gmail.com12332 | Validation error, not saved | "The email must end with a letters-only extension such as .com or .ph, with nothing after it." | Pass |
+| 45 | Customer email without a username | @gmail.com | Validation error | "Email needs exactly one @ with a name before it and a domain after it, like name@example.com." | Pass |
+| 46 | Customer email without a domain | jun@ | Validation error | "Email needs exactly one @ with a name before it and a domain after it, like name@example.com." | Pass |
+| 47 | Customer email with a space or two dots | ju n@gmail.com, jun@gmail..com | Validation error | "Email cannot contain spaces." / "The domain can only use letters, numbers and hyphens, with no dots next to each other, like gmail.com." | Pass |
+| 48 | Customer email or mobile already used | existing email / existing mobile | Still blocked | "This email is already used by another customer." / "This mobile number is already registered to another customer." | Pass |
+| 49 | New device with every required field empty | blank form | One error per field | "Owner is required.", "Device type is required.", "Brand is required.", "Model is required." | Pass |
+| 50 | Device brand with only numbers | 12345 | Validation error | "Brand must include at least one letter, like Acer or HP." | Pass |
+| 51 | Device brand with symbols | Acer!! | Validation error | "Brand can only use letters, numbers, spaces and . & ' + -" | Pass |
+| 52 | Device model starting with a symbol | @Aspire | Validation error | "Model can only use letters, numbers, spaces and . ( ) / + _ # -" | Pass |
+| 53 | Serial number with a space | SN 12 | Validation error | "Serial number cannot contain spaces." | Pass |
+| 54 | Device type not in the list (edited request) | Toaster | Validation error | "Select a valid Device type." | Pass |
+| 55 | Device owner not in the list (edited request) | 999999, abc | Validation error | "Select a valid Customer." | Pass |
+| 56 | Valid device, then the same serial again | Acer / Aspire 5 (A515-56) / ZZQA-0001 | First saved, second refused | Saved; then "This serial number is already registered." | Pass |
+| 57 | Ticket with Date received empty | blank | Validation error | "Date received is required." | Pass |
+| 58 | Ticket date in the wrong format | 12/11/2026 | Validation error | "Date received must be a real calendar date with a 4-digit year." | Pass |
+| 59 | Ticket with an impossible date | 2026-02-30, 2026-13-01, 20266-01-01 | Validation error, no rollover to March | "Date received must be a real calendar date with a 4-digit year." | Pass |
+| 60 | Ticket received in the future | tomorrow | Validation error | "Date received cannot be in the future. Use today or an earlier date." | Pass |
+| 61 | Promised date before Date received, together with another field error | received today, promised yesterday, no device | Both errors shown | "Device is required." and "Promised date cannot be earlier than the date received." | Pass |
+| 62 | Impossible promised date | 2026-04-31 | Validation error | "Promised date must be a real calendar date with a 4-digit year." | Pass |
+| 63 | Valid ticket dates and boundaries | received today + promised today; received yesterday + no promised date; promised 9999-12-31 | All saved | All three saved | Pass |
+| 64 | Automated validation rule check | tests/validation_test.php (86 checks: emails, brands, models, serials, device types, dates) | All checks pass | 86 PASS, 0 FAIL | Pass |

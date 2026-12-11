@@ -11,12 +11,11 @@ $data = ['full_name' => '', 'phone' => '', 'email' => '', 'address' => ''];
 
 
 // Fields that must not already exist in the database, with the message shown when they do.
-// Remove a line to allow duplicates for that field (for example two customers can share an address).
+// Address is deliberately not listed: family members and offices often share one address.
 $uniqueFields = [
     'full_name' => 'A customer with this full name already exists.',
     'phone'     => 'This mobile number is already registered to another customer.',
     'email'     => 'This email is already used by another customer.',
-    'address'   => 'A customer with this address already exists.',
 ];
 
 
@@ -153,7 +152,7 @@ require __DIR__ . '/../../includes/header.php';
     <div class="form-grid">
         <?= form_input('full_name', 'Full name', $data, $errors, 'text', 'maxlength="100" placeholder="e.g. Maria Santos" autocomplete="name" required ' . rules_attr('person_name')) ?>
         <?= form_input('phone', 'Mobile number', $data, $errors, 'tel', 'inputmode="numeric" autocomplete="tel" placeholder="09171234567" required ' . rules_attr('phone')) ?>
-        <?= form_input('email', 'Email (optional)', $data, $errors, 'email', 'maxlength="120" placeholder="name@example.com"') ?>
+        <?= form_input('email', 'Email (optional)', $data, $errors, 'email', 'maxlength="120" placeholder="name@example.com" autocomplete="email" ' . rules_attr('email')) ?>
         <?= form_input('address', 'Address (optional)', $data, $errors, 'text', 'maxlength="255" placeholder="Street, barangay, city"') ?>
     </div>
 

@@ -49,6 +49,28 @@ const FIELD_RULES = [
         ['^\d{0,11}$', 'Mobile number cannot be more than 11 digits.', true],
         ['^09\d{9}$', 'Enter an 11-digit mobile number starting with 09, like 09171234567.', false],
     ],
+    // FILTER_VALIDATE_EMAIL alone accepts "jun@gmail.com12332" (a digit-ending label is valid RFC syntax), so the extension is checked here.
+    'email' => [
+        ['^\S*$', 'Email cannot contain spaces.', true],
+        ['^[^@]+@[^@]+$', 'Email needs exactly one @ with a name before it and a domain after it, like name@example.com.', false],
+        ['^[A-Za-z0-9!#$%&\'*+=?^_{|}~-]+(\.[A-Za-z0-9!#$%&\'*+=?^_{|}~-]+)*@', 'The part before @ can only use letters, numbers and . _ - +, and cannot start or end with a dot or have two dots in a row.', false],
+        ['@[^@]+\.[^@]+$', 'Email needs a domain name and an extension after the @, like @gmail.com.', false],
+        ['\.[A-Za-z]{2,}$', 'The email must end with a letters-only extension such as .com or .ph, with nothing after it.', false],
+        ['@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$', 'The domain can only use letters, numbers and hyphens, with no dots next to each other, like gmail.com.', false],
+    ],
+    'brand' => [
+        ['^[\p{L}\p{N} .&\'+-]*$', 'Brand can only use letters, numbers, spaces and . & \' + -', true],
+        ['^[\p{L}\p{N}]', 'Brand must start with a letter or number.', false],
+        ['\p{L}', 'Brand must include at least one letter, like Acer or HP.', false],
+    ],
+    'model' => [
+        ['^[\p{L}\p{N} .()\/+_#-]*$', 'Model can only use letters, numbers, spaces and . ( ) / + _ # -', true],
+        ['^[\p{L}\p{N}]', 'Model must start with a letter or number.', false],
+    ],
+    'serial_number' => [
+        ['^\S*$', 'Serial number cannot contain spaces.', true],
+        ['^[A-Za-z0-9-]*$', 'Serial number can only use letters, numbers and hyphens (-).', true],
+    ],
 ];
 
 const PROOF_STAGES = ['before' => 'Before repair', 'after' => 'After repair'];
@@ -262,7 +284,8 @@ function get_id(string $key = 'id'): int
 function is_valid_date(string $value): bool
 {
     $date = DateTime::createFromFormat('Y-m-d', $value);
-    return $date !== false && $date->format('Y-m-d') === $value;
+    // Round-trip check rejects rollover (2026-02-30 -> 03-02); the floor is MySQL DATE's supported minimum.
+    return $date !== false && $date->format('Y-m-d') === $value && $value >= '1000-01-01';
 }
 
 // Server-side validation. $rules maps each field to a list like ['required', 'max:100', 'email'].
@@ -287,11 +310,11 @@ function validate(array $data, array $rules): array
                 'required' => $value === '' ? ($param ?: $label) . ' is required.' : null,
                 'max'      => mb_strlen($value) > (int) $param ? "$label must be $param characters or less." : null,
                 'min'      => mb_strlen($value) < (int) $param ? "$label must be at least $param characters." : null,
-                'email'    => filter_var($value, FILTER_VALIDATE_EMAIL) ? null : 'Enter a valid email address.',
+                'email'    => format_error($value, 'email') ?? (filter_var($value, FILTER_VALIDATE_EMAIL) ? null : 'Enter a valid email address, like name@example.com.'),
                 'username' => preg_match('/^[A-Za-z0-9_]{4,30}$/', $value) ? null : 'Use 4-30 letters, numbers or underscores.',
                 'password' => preg_match('/^(?=.*[A-Za-z])(?=.*\d).{8,}$/', $value) ? null : 'Use at least 8 characters with letters and numbers.',
                 'money'    => is_numeric($value) && $value >= 0 && $value <= 999999.99 ? null : "$label must be an amount from 0 to 999,999.99.",
-                'date'     => is_valid_date($value) ? null : "$label must be a valid date.",
+                'date'     => is_valid_date($value) ? null : ($param ?: $label) . " must be a real calendar date with a 4-digit year.",
                 'in'       => in_array($value, explode(',', $param), true) ? null : "Select a valid $label.",
                 default    => isset(FIELD_RULES[$name]) ? format_error($value, $name) : null,
             };
@@ -341,10 +364,10 @@ function form_input(string $name, string $label, array $data, array $errors, str
         . field_error($errors, $name) . '</label>';
 }
 
-function form_select(string $name, string $label, array $options, array $data, array $errors, string $placeholder = ''): string
+function form_select(string $name, string $label, array $options, array $data, array $errors, string $placeholder = '', string $attrs = ''): string
 {
     $invalid = isset($errors[$name]) ? ' is-invalid' : '';
-    $html = '<label class="field' . $invalid . '"><span>' . e($label) . '</span><select name="' . e($name) . '"' . field_aria($errors, $name) . '>';
+    $html = '<label class="field' . $invalid . '"><span>' . e($label) . '</span><select name="' . e($name) . '" ' . $attrs . field_aria($errors, $name) . '>';
     if ($placeholder !== '') {
         $html .= '<option value="">' . e($placeholder) . '</option>';
     }

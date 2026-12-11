@@ -194,6 +194,7 @@
     });
 
     function fieldMessage(input, liveOnly) {
+        if (input.validity && input.validity.badInput) return 'Enter a complete, valid date (month, day and year).';
         var value = input.value.trim();
         if (value === '') {
             if (liveOnly || !input.required) return '';
@@ -204,6 +205,12 @@
         for (var i = 0; i < rules.length; i++) {
             if (liveOnly && !rules[i][2]) continue;
             if (!new RegExp(rules[i][0], 'u').test(value)) return rules[i][1];
+        }
+        if (input.type === 'date') {
+            if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return 'Enter a valid date with a 4-digit year.';
+            if (input.max && value > input.max) return input.getAttribute('data-max-msg') || 'Date is too late.';
+            var after = input.form.elements[input.getAttribute('data-after') || ''];
+            if (after && after.value && value < after.value) return input.getAttribute('data-after-msg') || 'Date is too early.';
         }
         return '';
     }
@@ -230,13 +237,19 @@
     }
 
     document.querySelectorAll('form[data-validate]').forEach(function (form) {
-        var inputs = Array.prototype.slice.call(form.querySelectorAll('[data-rules], [required]'));
+        var inputs = Array.prototype.slice.call(form.querySelectorAll('[data-rules], [required], input[type="date"]'));
         inputs.forEach(function (input) {
             input.addEventListener('input', function () {
                 var wasInvalid = input.closest('.field').classList.contains('is-invalid');
                 showFieldError(input, fieldMessage(input, !wasInvalid));
             });
-            input.addEventListener('change', function () { showFieldError(input, fieldMessage(input, false)); });
+            input.addEventListener('change', function () {
+                showFieldError(input, fieldMessage(input, false));
+                form.querySelectorAll('[data-after="' + input.name + '"]').forEach(function (later) {
+                    later.min = input.value;
+                    if (later.value || later.validity.badInput) showFieldError(later, fieldMessage(later, false));
+                });
+            });
         });
         form.addEventListener('submit', function (event) {
             var first = null;
