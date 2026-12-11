@@ -40,10 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$errors) {
                 // Passwords are stored only as a password_hash() result. New accounts are technicians
                 // and stay inactive (is_active = 0) until an admin approves them.
-                $stmt = db()->prepare('INSERT INTO users (full_name, username, email, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?, 0)');
-                $stmt->execute([$data['full_name'], $data['username'], $data['email'], password_hash($password, PASSWORD_DEFAULT), 'technician']);
+                [, $code] = insert_with_code('users', 'INSERT INTO users (full_name, username, email, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?, 0)',
+                    [$data['full_name'], $data['username'], $data['email'], password_hash($password, PASSWORD_DEFAULT), 'technician']);
 
-                log_activity('Registered new account "' . $data['username'] . '" (pending approval)', 'guest');
+                log_activity("Registered new account $code \"" . $data['username'] . '" (pending approval)', 'guest');
                 flash('success', 'Account created! An administrator must approve it before you can log in.');
                 redirect('pages/login.php');
             }

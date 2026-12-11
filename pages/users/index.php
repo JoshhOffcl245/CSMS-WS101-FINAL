@@ -9,17 +9,18 @@ try {
     $where = [];
     $params = [];
     if ($filters['q'] !== '') {
-        $where[] = '(u.full_name LIKE ? OR u.username LIKE ? OR u.email LIKE ?)';
-        array_push($params, ...array_fill(0, 3, '%' . $filters['q'] . '%'));
+        $where[] = '(u.user_code LIKE ? OR u.full_name LIKE ? OR u.username LIKE ? OR u.email LIKE ? OR u.id = ?)';
+        array_push($params, ...array_fill(0, 4, '%' . $filters['q'] . '%'));
+        $params[] = code_to_id($filters['q'], 'U-');
     }
     if (isset(ROLES[$filters['role']])) {
         $where[] = 'u.role = ?';
         $params[] = $filters['role'];
     }
 
-    $sql = "SELECT u.id, u.full_name, u.username, u.email, u.role, u.is_active, u.profile_photo, u.created_at,
+    $sql = "SELECT u.id, u.user_code, u.full_name, u.username, u.email, u.role, u.is_active, u.profile_photo, u.created_at,
                    SUM(t.status IN ('pending','diagnosing','in_repair')) AS open_tickets
-            FROM users u LEFT JOIN tickets t ON t.technician_id = u.id"
+            FROM users u LEFT JOIN tickets t ON t.technician_id = u.id AND t.archived_at IS NULL"
         . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
         . ' GROUP BY u.id ORDER BY u.is_active, u.role, u.full_name';
 
@@ -44,7 +45,7 @@ require __DIR__ . '/../../includes/header.php';
 
 <form class="toolbar card" method="get">
     <label class="sr-only" for="user-q">Search users</label>
-    <input id="user-q" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Search name, username, email">
+    <input id="user-q" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Search code, name, username, email">
     <select name="role" aria-label="Filter by role">
         <option value="">All roles</option>
         <?php foreach (ROLES as $key => $label): ?>
@@ -63,10 +64,11 @@ require __DIR__ . '/../../includes/header.php';
     <p class="result-count"><?= count($users) ?> user<?= count($users) === 1 ? '' : 's' ?></p>
     <div class="table-wrap card">
         <table data-table>
-            <thead><tr><th>User</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th class="num">Open jobs</th><th>Joined</th><th></th></tr></thead>
+            <thead><tr><th>Code</th><th>User</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th class="num">Open jobs</th><th>Joined</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($users as $u): ?>
                 <tr>
+                    <td data-sort="<?= (int) $u['id'] ?>"><span class="code-tag"><?= e($u['user_code']) ?></span></td>
                     <td><span class="user-cell"><?= avatar($u, 'avatar avatar-sm') ?><strong><?= e($u['full_name']) ?></strong></span></td>
                     <td class="mono"><?= e($u['username']) ?></td>
                     <td><?= e($u['email']) ?></td>

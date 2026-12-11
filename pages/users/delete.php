@@ -21,7 +21,7 @@ if (!$account) {
         if ($account['profile_photo'] && is_file(UPLOAD_DIR . '/' . $account['profile_photo'])) {
             unlink(UPLOAD_DIR . '/' . $account['profile_photo']);
         }
-        log_activity("Deleted user #$id ({$account['username']})");
+        log_activity("Deleted user {$account['user_code']} ({$account['username']})");
         flash('success', 'User deleted.');
     } catch (PDOException $e) {
         log_error("Deleting user #$id failed", $e);

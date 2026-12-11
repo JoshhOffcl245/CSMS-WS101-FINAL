@@ -49,7 +49,7 @@ Specific objectives:
 
 | Role | Who | What they can do |
 |---|---|---|
-| **Admin** | Shop owner or manager | Everything a technician can do, plus: approve, disable and delete staff accounts; add, edit and delete services; delete tickets, customers and devices; change any ticket including released and cancelled ones; export tickets to CSV; view reports and the activity log. |
+| **Admin** | Shop owner or manager | Everything a technician can do, plus: approve, disable and delete staff accounts; add, edit and delete services; archive and restore tickets; delete customers and devices; change any ticket including released and cancelled ones; export tickets to CSV; view reports and the activity log. |
 | **Technician** | Repair staff | View tickets, customers, devices and services; create customers, devices and tickets; claim unassigned tickets; update the status of tickets assigned to them, add notes and upload proof of work; edit their own profile. |
 
 Anyone can open the Register page, but new accounts are created as technicians and stay **pending** until an admin approves them. Admin-only pages redirect technicians to the dashboard with an "Access denied" message, and the attempt is written to the activity log.
@@ -154,7 +154,7 @@ When a RESTRICT rule blocks a delete, MySQL returns error 1451. The app catches 
 | Column | Type | Key / rule | Description |
 |---|---|---|---|
 | id | INT UNSIGNED | PK | Ticket id |
-| ticket_code | VARCHAR(20) | UNIQUE | Zero-padded code from the ID, such as CS-000004 |
+| ticket_code | VARCHAR(20) | UNIQUE | Code from the ID, padded to 3 digits, such as T-004 |
 | device_id | INT UNSIGNED | FK → devices.id | Device being repaired |
 | service_id | INT UNSIGNED | FK → services.id | Service performed |
 | technician_id | INT UNSIGNED | FK → users.id, nullable | Assigned technician |
@@ -324,13 +324,13 @@ Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 
 | 23 | Remember username cookie | tick "Remember my username" | Username pre-filled next time | Pre-filled after logout | Pass |
 | 24 | Toggle dark mode | click "Dark mode" | Theme changes and stays after reload | Cookie saved for 1 year | Pass |
 | 25 | Logout | click Log out | Session destroyed, back to login | Redirected to login; dashboard requires login again | Pass |
-| 26 | Mark Ready for Pickup without proof | ticket CS-000002 as rexter | Blocked | "Upload at least one photo or video of the finished work…" | Pass |
+| 26 | Mark Ready for Pickup without proof | ticket T-002 as rexter | Blocked | "Upload at least one photo or video of the finished work…" | Pass |
 | 27 | Upload proof photo + video + disguised PHP file | proof.png, clip.mp4, fake.jpg | Photo and video saved, fake file rejected | "2 file(s) uploaded. Skipped — fake.jpg…" | Pass |
 | 28 | Upload a 6 MB photo | big.png | Rejected | "photo is too large (max 5 MB)." | Pass |
 | 29 | Open a proof file directly or while logged out | /uploads/proofs/…, media.php as guest | Blocked | 403 / redirected to login | Pass |
 | 30 | Remove the last proof of a Ready ticket | Remove | Blocked | "must keep at least one proof file." | Pass |
 | 31 | Technician updates a ticket assigned to someone else | joshua on rexter's ticket | Blocked and logged | "Only the assigned technician or an admin can update this ticket." | Pass |
-| 32 | Technician opens a released ticket | joshua on CS-000001 | Read-only | "locked. Only an admin can change it." | Pass |
+| 32 | Technician opens a released ticket | joshua on T-001 | Read-only | "locked. Only an admin can change it." | Pass |
 | 33 | Claim an unassigned ticket | Assign to me | Ticket assigned, note logged | "The ticket is now assigned to you." | Pass |
 | 34 | Cancel a ticket without a reason | status = cancelled, empty note | Validation error | "Give a reason when cancelling a ticket." | Pass |
 | 35 | Log in before admin approval | new account testtech | Refused | "waiting for admin approval or has been disabled." | Pass |

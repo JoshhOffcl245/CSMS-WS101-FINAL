@@ -42,21 +42,21 @@ if ($isEdit) {
 $deviceOptions = $serviceOptions = $servicePrices = [];
 $technicianOptions = [];
 try {
-    $rows = db()->query('SELECT d.id, d.device_type, d.brand, d.model, c.full_name
+    $rows = db()->query('SELECT d.id, d.device_code, d.device_type, d.brand, d.model, c.full_name
                          FROM devices d INNER JOIN customers c ON c.id = d.customer_id
                          ORDER BY c.full_name, d.brand')->fetchAll();
     foreach ($rows as $row) {
-        $deviceOptions[$row['id']] = "{$row['full_name']} — {$row['device_type']} · {$row['brand']} {$row['model']}";
+        $deviceOptions[$row['id']] = "{$row['device_code']} · {$row['full_name']} — {$row['device_type']} · {$row['brand']} {$row['model']}";
     }
 
-    $stmt = db()->prepare('SELECT id, service_name, base_price FROM services WHERE is_active = 1 OR id = ? ORDER BY service_name');
+    $stmt = db()->prepare('SELECT id, service_code, service_name, base_price FROM services WHERE is_active = 1 OR id = ? ORDER BY service_name');
     $stmt->execute([(int) $data['service_id']]);
     foreach ($stmt->fetchAll() as $row) {
-        $serviceOptions[$row['id']] = $row['service_name'] . ' (' . format_money($row['base_price']) . ')';
+        $serviceOptions[$row['id']] = $row['service_code'] . ' · ' . $row['service_name'] . ' (' . format_money($row['base_price']) . ')';
         $servicePrices[$row['id']] = $row['base_price'];
     }
 
-    $stmt = db()->prepare("SELECT id, full_name FROM users WHERE role = 'technician' AND (is_active = 1 OR id = ?) ORDER BY full_name");
+    $stmt = db()->prepare("SELECT id, CONCAT(user_code, ' · ', full_name) FROM users WHERE role = 'technician' AND (is_active = 1 OR id = ?) ORDER BY full_name");
     $stmt->execute([(int) $data['technician_id']]);
     $technicianOptions = is_admin() ? $stmt->fetchAll(PDO::FETCH_KEY_PAIR) : [current_user()['id'] => current_user()['full_name'] . ' (me)'];
     if (!$isEdit && !is_admin()) {
@@ -103,24 +103,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                issue_description = ?, total_cost = ?, date_received = ?, due_date = ? WHERE id = ?')->execute($params);
                 log_activity('Updated ticket ' . $ticket['ticket_code']);
             } else {
-                // The code comes from the new auto-increment id, so insert with a placeholder and set it in the same transaction.
-                $pdo = db();
-                $pdo->beginTransaction();
-                $pdo->prepare('INSERT INTO tickets (device_id, service_id, technician_id, priority, issue_description,
-                               total_cost, date_received, due_date, ticket_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-                    ->execute([...$params, 'TMP-' . bin2hex(random_bytes(6))]);
-                $id = (int) $pdo->lastInsertId();
-                $code = ticket_code($id);
-                $pdo->prepare('UPDATE tickets SET ticket_code = ? WHERE id = ?')->execute([$code, $id]);
-                $pdo->commit();
+                // ticket_code is NOT NULL, so a unique placeholder is stored until insert_with_code sets the real code.
+                [$id, $code] = insert_with_code('tickets', 'INSERT INTO tickets (device_id, service_id, technician_id, priority, issue_description,
+                               total_cost, date_received, due_date, ticket_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [...$params, 'TMP-' . bin2hex(random_bytes(6))]);
                 log_activity("Created ticket $code");
             }
             flash('success', 'Ticket saved.');
             redirect("pages/tickets/view.php?id=$id");
         } catch (PDOException $e) {
-            if (db()->inTransaction()) {
-                db()->rollBack();
-            }
             log_error('Saving ticket failed', $e);
             $errors['form'] = 'Could not save the ticket. Please try again.';
         }

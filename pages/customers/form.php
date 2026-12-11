@@ -107,11 +107,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($isEdit) {
                 $params[] = $id;
                 db()->prepare('UPDATE customers SET full_name = ?, phone = ?, email = ?, address = ? WHERE id = ?')->execute($params);
-                log_activity("Updated customer #$id");
+                log_activity("Updated customer {$customer['customer_code']}");
             } else {
-                db()->prepare('INSERT INTO customers (full_name, phone, email, address) VALUES (?, ?, ?, ?)')->execute($params);
-                $id = (int) db()->lastInsertId();
-                log_activity("Added customer #$id ({$data['full_name']})");
+                [$id, $code] = insert_with_code('customers', 'INSERT INTO customers (full_name, phone, email, address) VALUES (?, ?, ?, ?)', $params);
+                log_activity("Added customer $code ({$data['full_name']})");
             }
             flash('success', 'Customer saved.');
             redirect("pages/customers/view.php?id=$id");
@@ -138,7 +137,7 @@ require __DIR__ . '/../../includes/header.php';
 ?>
 <div class="page-head">
     <div>
-        <p class="eyebrow"><a href="index.php">Customers</a> <?= icon('chevron-right') ?> <?= $isEdit ? 'Edit' : 'New' ?></p>
+        <p class="eyebrow"><a href="index.php">Customers</a> <?= icon('chevron-right') ?> <?= $isEdit ? e($customer['customer_code']) : 'New' ?></p>
         <h1><?= e($pageTitle) ?></h1>
     </div>
 </div>

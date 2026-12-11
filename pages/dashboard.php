@@ -15,15 +15,15 @@ $monthly = month_series(date('Y-m-01', strtotime('first day of -5 month')), date
 try {
     $pdo = db();
 
-    $statusCounts = $pdo->query('SELECT status, COUNT(*) FROM tickets GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $statusCounts = $pdo->query('SELECT status, COUNT(*) FROM tickets WHERE archived_at IS NULL GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
 
     $stats['customers'] = (int) $pdo->query('SELECT COUNT(*) FROM customers')->fetchColumn();
-    $stats['open'] = (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE status IN ('pending','diagnosing','in_repair')")->fetchColumn();
-    $stats['overdue'] = (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE status IN ('pending','diagnosing','in_repair') AND due_date < CURDATE()")->fetchColumn();
+    $stats['open'] = (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE archived_at IS NULL AND status IN ('pending','diagnosing','in_repair')")->fetchColumn();
+    $stats['overdue'] = (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE archived_at IS NULL AND status IN ('pending','diagnosing','in_repair') AND due_date < CURDATE()")->fetchColumn();
     $stats['revenue'] = (float) $pdo->query("SELECT COALESCE(SUM(total_cost), 0) FROM tickets
-        WHERE status = 'released' AND YEAR(released_at) = YEAR(CURDATE()) AND MONTH(released_at) = MONTH(CURDATE())")->fetchColumn();
+        WHERE archived_at IS NULL AND status = 'released' AND YEAR(released_at) = YEAR(CURDATE()) AND MONTH(released_at) = MONTH(CURDATE())")->fetchColumn();
 
-    $stmt = $pdo->prepare("SELECT DATE_FORMAT(date_received, '%Y-%m') AS ym, COUNT(*) FROM tickets WHERE date_received >= ? GROUP BY ym");
+    $stmt = $pdo->prepare("SELECT DATE_FORMAT(date_received, '%Y-%m') AS ym, COUNT(*) FROM tickets WHERE archived_at IS NULL AND date_received >= ? GROUP BY ym");
     $stmt->execute([array_key_first($monthly) . '-01']);
     foreach ($stmt->fetchAll(PDO::FETCH_KEY_PAIR) as $ym => $count) {
         if (isset($monthly[$ym])) {
@@ -31,19 +31,19 @@ try {
         }
     }
 
-    $recentTickets = $pdo->query(ticket_list_sql() . ' ORDER BY t.created_at DESC, t.id DESC LIMIT 6')->fetchAll();
+    $recentTickets = $pdo->query(ticket_list_sql() . ' WHERE t.archived_at IS NULL ORDER BY t.created_at DESC, t.id DESC LIMIT 6')->fetchAll();
 
     $transactions = $pdo->query("SELECT t.id, t.ticket_code, t.total_cost, t.released_at, c.full_name AS customer_name, s.service_name
         FROM tickets t
         INNER JOIN devices d   ON d.id = t.device_id
         INNER JOIN customers c ON c.id = d.customer_id
         INNER JOIN services s  ON s.id = t.service_id
-        WHERE t.status = 'released' AND t.released_at IS NOT NULL
+        WHERE t.archived_at IS NULL AND t.status = 'released' AND t.released_at IS NOT NULL
         ORDER BY t.released_at DESC, t.id DESC LIMIT 5")->fetchAll();
 
     $activity = $pdo->query('SELECT n.note, n.created_at, n.ticket_id, t.ticket_code, u.full_name, u.profile_photo
         FROM ticket_notes n
-        INNER JOIN tickets t ON t.id = n.ticket_id
+        INNER JOIN tickets t ON t.id = n.ticket_id AND t.archived_at IS NULL
         LEFT JOIN users u ON u.id = n.user_id
         ORDER BY n.created_at DESC, n.id DESC LIMIT 6')->fetchAll();
 
@@ -51,13 +51,13 @@ try {
         $workload = $pdo->query("SELECT u.id, u.full_name, u.profile_photo,
                 SUM(t.status IN ('pending','diagnosing','in_repair')) AS open_jobs,
                 SUM(t.status = 'ready') AS ready_jobs
-            FROM users u LEFT JOIN tickets t ON t.technician_id = u.id
+            FROM users u LEFT JOIN tickets t ON t.technician_id = u.id AND t.archived_at IS NULL
             WHERE u.role = 'technician' AND u.is_active = 1
             GROUP BY u.id ORDER BY open_jobs DESC, u.full_name")->fetchAll();
     }
 
     $queueWhere = is_admin() ? 't.technician_id IS NULL' : 't.technician_id = ?';
-    $stmt = $pdo->prepare(ticket_list_sql() . " WHERE $queueWhere AND t.status IN ('pending','diagnosing','in_repair','ready')
+    $stmt = $pdo->prepare(ticket_list_sql() . " WHERE $queueWhere AND t.archived_at IS NULL AND t.status IN ('pending','diagnosing','in_repair','ready')
         ORDER BY FIELD(t.priority, 'urgent', 'normal', 'low'), t.due_date IS NULL, t.due_date LIMIT 8");
     $stmt->execute(is_admin() ? [] : [$user['id']]);
     $myQueue = $stmt->fetchAll();

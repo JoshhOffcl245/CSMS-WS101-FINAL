@@ -64,4 +64,15 @@ foreach (['', '2026-02-30', '2025-02-29', '2026-13-01', '2026-00-10', '2026-04-3
 }
 check('optional promised date left blank is allowed', field_error_for('', ['date']) === null);
 
+// Display codes and code search
+check('code is padded to 3 digits', format_code('T-', 5) === 'T-005');
+check('code past 999 is not truncated', format_code('T-', 1000) === 'T-1000');
+foreach (['T-005', 't-5', '5', 'T-0005', ' 005 '] as $q) {
+    check("ticket search '$q' means id 5", code_to_id($q, 'T-') === 5);
+}
+check('customer search C-012 means id 12', code_to_id('C-012', 'C-') === 12);
+foreach (['Acer', 'D-5', 'T-', '5a', '12-3', ''] as $q) {
+    check("ticket search '$q' is not a ticket code", code_to_id($q, 'T-') === 0);
+}
+
 exit($failed ? 1 : 0);

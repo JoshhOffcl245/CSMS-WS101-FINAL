@@ -6,6 +6,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE users (
     id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_code     VARCHAR(20)  NULL UNIQUE,
     full_name     VARCHAR(100) NOT NULL,
     username      VARCHAR(30)  NOT NULL UNIQUE,
     email         VARCHAR(120) NOT NULL UNIQUE,
@@ -17,7 +18,8 @@ CREATE TABLE users (
 ) ENGINE=InnoDB;
 
 CREATE TABLE customers (
-    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    customer_code VARCHAR(20) NULL UNIQUE,
     full_name  VARCHAR(100) NOT NULL,
     phone      VARCHAR(20)  NOT NULL,
     email      VARCHAR(120) NULL UNIQUE,
@@ -27,6 +29,7 @@ CREATE TABLE customers (
 
 CREATE TABLE devices (
     id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    device_code   VARCHAR(20) NULL UNIQUE,
     customer_id   INT UNSIGNED NOT NULL,
     device_type   ENUM('Laptop','Desktop','Printer','Monitor','Smartphone','Tablet','Other') NOT NULL,
     brand         VARCHAR(50) NOT NULL,
@@ -39,6 +42,7 @@ CREATE TABLE devices (
 
 CREATE TABLE services (
     id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    service_code VARCHAR(20) NULL UNIQUE,
     service_name VARCHAR(100) NOT NULL UNIQUE,
     description  VARCHAR(255) NULL,
     base_price   DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -59,11 +63,16 @@ CREATE TABLE tickets (
     due_date          DATE NULL,
     released_at       DATETIME NULL,
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    archived_at       DATETIME NULL DEFAULT NULL,
+    archived_by       INT UNSIGNED NULL DEFAULT NULL,
+    INDEX idx_tickets_archived_at (archived_at),
     CONSTRAINT fk_tickets_device FOREIGN KEY (device_id)
         REFERENCES devices(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_tickets_service FOREIGN KEY (service_id)
         REFERENCES services(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_tickets_technician FOREIGN KEY (technician_id)
+        REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_tickets_archived_by FOREIGN KEY (archived_by)
         REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -135,14 +144,20 @@ INSERT INTO services (service_name, description, base_price, is_active) VALUES
 ('Hardware Upgrade',      'Install RAM, SSD or other components (labor)',   600.00, 1),
 ('Data Recovery',         'Recover files from failing drives',            1500.00, 0);
 
+-- Display codes: prefix + id padded to 3 digits; ids past 999 are not cut (LPAD alone would truncate them).
+UPDATE users     SET user_code     = CONCAT('U-', IF(id < 1000, LPAD(id, 3, '0'), id));
+UPDATE customers SET customer_code = CONCAT('C-', IF(id < 1000, LPAD(id, 3, '0'), id));
+UPDATE devices   SET device_code   = CONCAT('D-', IF(id < 1000, LPAD(id, 3, '0'), id));
+UPDATE services  SET service_code  = CONCAT('S-', IF(id < 1000, LPAD(id, 3, '0'), id));
+
 INSERT INTO tickets (ticket_code, device_id, service_id, technician_id, issue_description, status, priority, total_cost, date_received, due_date, released_at) VALUES
-('CS-000001', 1, 2, 2, 'Very slow boot, Windows keeps crashing after update.',      'released',   'normal', 800.00,  '2026-11-02', '2026-11-05', '2026-11-05 15:20:00'),
-('CS-000002', 3, 4, 3, 'Screen cracked after drop, lower half not displaying.',     'in_repair',  'urgent', 2800.00, '2026-11-10', '2026-11-17', NULL),
-('CS-000003', 5, 5, 2, 'Prints have streaks and missing colors.',                   'ready',      'low',    450.00,  '2026-11-12', '2026-11-15', NULL),
-('CS-000004', 4, 1, NULL, 'PC turns on but no display, beeps three times.',         'pending',    'normal', 300.00,  '2026-11-15', '2026-11-22', NULL),
-('CS-000005', 6, 3, 3, 'Pop-ups everywhere, antivirus disabled by itself.',         'diagnosing', 'urgent', 500.00,  '2026-11-16', '2026-11-18', NULL),
-('CS-000006', 2, 1, 2, 'Phone overheats while charging.',                           'cancelled',  'low',    300.00,  '2026-11-18', NULL,         NULL),
-('CS-000007', 7, 1, NULL, 'Monitor flickers when brightness is above 50%.',         'pending',    'normal', 300.00,  '2026-11-19', '2026-11-26', NULL);
+('T-001', 1, 2, 2, 'Very slow boot, Windows keeps crashing after update.',      'released',   'normal', 800.00,  '2026-11-02', '2026-11-05', '2026-11-05 15:20:00'),
+('T-002', 3, 4, 3, 'Screen cracked after drop, lower half not displaying.',     'in_repair',  'urgent', 2800.00, '2026-11-10', '2026-11-17', NULL),
+('T-003', 5, 5, 2, 'Prints have streaks and missing colors.',                   'ready',      'low',    450.00,  '2026-11-12', '2026-11-15', NULL),
+('T-004', 4, 1, NULL, 'PC turns on but no display, beeps three times.',         'pending',    'normal', 300.00,  '2026-11-15', '2026-11-22', NULL),
+('T-005', 6, 3, 3, 'Pop-ups everywhere, antivirus disabled by itself.',         'diagnosing', 'urgent', 500.00,  '2026-11-16', '2026-11-18', NULL),
+('T-006', 2, 1, 2, 'Phone overheats while charging.',                           'cancelled',  'low',    300.00,  '2026-11-18', NULL,         NULL),
+('T-007', 7, 1, NULL, 'Monitor flickers when brightness is above 50%.',         'pending',    'normal', 300.00,  '2026-11-19', '2026-11-26', NULL);
 
 INSERT INTO ticket_notes (ticket_id, user_id, note, created_at) VALUES
 (1, 2, 'Status changed: Pending → In Repair. Backed up user files to external drive.', '2026-11-03 10:15:00'),

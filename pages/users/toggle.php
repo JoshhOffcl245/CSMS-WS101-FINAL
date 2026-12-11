@@ -18,7 +18,7 @@ if (!$account) {
     $active = $account['is_active'] ? 0 : 1;
     try {
         db()->prepare('UPDATE users SET is_active = ? WHERE id = ?')->execute([$active, $id]);
-        log_activity(($active ? 'Approved' : 'Disabled') . " user #$id ({$account['username']})");
+        log_activity(($active ? 'Approved' : 'Disabled') . " user {$account['user_code']} ({$account['username']})");
         flash('success', $account['username'] . ($active ? ' can now log in.' : ' has been disabled and signed out.'));
     } catch (PDOException $e) {
         log_error('Toggling user status failed', $e);

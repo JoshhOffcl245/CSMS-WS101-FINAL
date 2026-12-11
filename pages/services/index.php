@@ -7,11 +7,11 @@ $services = [];
 
 try {
     $sql = 'SELECT s.*, COUNT(t.id) AS times_used
-            FROM services s LEFT JOIN tickets t ON t.service_id = s.id';
+            FROM services s LEFT JOIN tickets t ON t.service_id = s.id AND t.archived_at IS NULL';
     $params = [];
     if ($q !== '') {
-        $sql .= ' WHERE s.service_name LIKE ? OR s.description LIKE ?';
-        $params = ["%$q%", "%$q%"];
+        $sql .= ' WHERE s.service_code LIKE ? OR s.service_name LIKE ? OR s.description LIKE ? OR s.id = ?';
+        $params = ["%$q%", "%$q%", "%$q%", code_to_id($q, 'S-')];
     }
     $sql .= ' GROUP BY s.id ORDER BY s.is_active DESC, s.service_name';
 
@@ -39,7 +39,7 @@ require __DIR__ . '/../../includes/header.php';
 
 <form class="toolbar card" method="get">
     <label class="sr-only" for="service-q">Search services</label>
-    <input id="service-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Search services">
+    <input id="service-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Search code or service name">
     <button class="btn" type="submit">Search</button>
     <?php if ($q !== ''): ?><a class="btn btn-ghost" href="index.php"><?= icon('x') ?>Clear</a><?php endif; ?>
 </form>
@@ -55,7 +55,7 @@ require __DIR__ . '/../../includes/header.php';
         <?php foreach ($services as $s): ?>
             <article class="card service-card<?= $s['is_active'] ? '' : ' is-inactive' ?>">
                 <div class="service-top">
-                    <h3><?= e($s['service_name']) ?></h3>
+                    <h3><span class="code-tag"><?= e($s['service_code']) ?></span> <?= e($s['service_name']) ?></h3>
                     <?php if (!$s['is_active']): ?><span class="badge">Inactive</span><?php endif; ?>
                 </div>
                 <p class="muted"><?= $s['description'] ? e($s['description']) : 'No description.' ?></p>

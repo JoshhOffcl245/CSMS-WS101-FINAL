@@ -43,7 +43,8 @@ New accounts from the Register page are technicians and stay **pending** until a
 
 ## Features
 
-- **Tickets:** create, edit, search and filter by status, priority or "assigned to me". Each ticket gets a zero-padded sequential code from its ID, like `CS-000042`. Open urgent tickets are listed first.
+- **Tickets:** create, edit, search and filter by status, priority or "assigned to me". Every record shows a code built from its ID: tickets `T-001`, customers `C-001`, devices `D-001`, services `S-001`, users `U-001` (ids past 999 keep growing, e.g. `T-1000`). Searching `T-005`, `t-5` or `5` finds the same record. Open urgent tickets are listed first.
+- **Ticket archiving:** tickets are never deleted. An admin archives a ticket (hidden from lists, counts, search, dashboard and reports) and can restore it from the **Archived** tab. Both actions are written to the activity log.
 - **Progress log:** status changes and notes are saved together, so every ticket has a timeline.
 - **Customers and devices:** one customer has many devices, and each device can have many tickets.
 - **Service catalog:** prices are filled in automatically when a ticket is created.
@@ -70,7 +71,8 @@ New accounts from the Register page are technicians and stay **pending** until a
 | Change released / cancelled tickets | ✔ | ✖ |
 | View services | ✔ | ✔ |
 | Add, edit, delete services | ✔ | ✖ |
-| Delete tickets, customers, devices | ✔ | ✖ |
+| Archive / restore tickets | ✔ | ✖ |
+| Delete customers, devices | ✔ | ✖ |
 | Approve, disable or delete accounts | ✔ | ✖ |
 | Reports, activity log, CSV export | ✔ | ✖ |
 
@@ -105,7 +107,9 @@ csms_ws101/
 ```
 
 `form.php` in each module handles both **create** (no `?id`) and **edit** (`?id=5`).
-`delete.php` only accepts POST requests with a CSRF token and asks for confirmation first.
+`delete.php` (and `tickets/archive.php`) only accept POST requests with a CSRF token and ask for confirmation first.
+
+**Upgrading an existing database:** run `database/migrations/2026_12_11_prefixed_codes_and_ticket_archive.sql` once (adds the code columns and ticket archiving). A fresh install only needs `database/csms_ws101.sql`.
 
 ## Database (8 tables)
 

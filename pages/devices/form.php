@@ -27,7 +27,7 @@ if ($isEdit) {
 
 $customerOptions = [];
 try {
-    $customerOptions = db()->query('SELECT id, full_name FROM customers ORDER BY full_name')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $customerOptions = db()->query("SELECT id, CONCAT(customer_code, ' · ', full_name) FROM customers ORDER BY full_name")->fetchAll(PDO::FETCH_KEY_PAIR);
 } catch (PDOException $e) {
     log_error('Loading customers for device form failed', $e);
     $errors['form'] = 'Customers could not be loaded. Please refresh the page.';
@@ -50,10 +50,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($isEdit) {
                 $params[] = $id;
                 db()->prepare('UPDATE devices SET customer_id = ?, device_type = ?, brand = ?, model = ?, serial_number = ? WHERE id = ?')->execute($params);
-                log_activity("Updated device #$id");
+                log_activity("Updated device {$device['device_code']}");
             } else {
-                db()->prepare('INSERT INTO devices (customer_id, device_type, brand, model, serial_number) VALUES (?, ?, ?, ?, ?)')->execute($params);
-                log_activity('Added device #' . db()->lastInsertId() . " ({$data['brand']} {$data['model']})");
+                [, $code] = insert_with_code('devices', 'INSERT INTO devices (customer_id, device_type, brand, model, serial_number) VALUES (?, ?, ?, ?, ?)', $params);
+                log_activity("Added device $code ({$data['brand']} {$data['model']})");
             }
             flash('success', 'Device saved.');
             redirect('pages/customers/view.php?id=' . (int) $data['customer_id']);
@@ -74,7 +74,7 @@ require __DIR__ . '/../../includes/header.php';
 ?>
 <div class="page-head">
     <div>
-        <p class="eyebrow"><a href="index.php">Devices</a> <?= icon('chevron-right') ?> <?= $isEdit ? 'Edit' : 'New' ?></p>
+        <p class="eyebrow"><a href="index.php">Devices</a> <?= icon('chevron-right') ?> <?= $isEdit ? e($device['device_code']) : 'New' ?></p>
         <h1><?= e($pageTitle) ?></h1>
     </div>
 </div>

@@ -46,7 +46,7 @@ try {
     $toEnd = $to . ' 23:59:59';
 
     $stmt = $pdo->prepare('SELECT COUNT(*) AS received, SUM(status = \'cancelled\') AS cancelled
-        FROM tickets WHERE date_received BETWEEN ? AND ?');
+        FROM tickets WHERE archived_at IS NULL AND date_received BETWEEN ? AND ?');
     $stmt->execute($window);
     $row = $stmt->fetch();
     $summary['received'] = (int) $row['received'];
@@ -54,7 +54,7 @@ try {
 
     $stmt = $pdo->prepare("SELECT COUNT(*) AS released, COALESCE(SUM(total_cost), 0) AS revenue,
             AVG(DATEDIFF(released_at, date_received)) AS turnaround
-        FROM tickets WHERE status = 'released' AND released_at BETWEEN ? AND ?");
+        FROM tickets WHERE archived_at IS NULL AND status = 'released' AND released_at BETWEEN ? AND ?");
     $stmt->execute([$from, $toEnd]);
     $row = $stmt->fetch();
     $summary['released'] = (int) $row['released'];
@@ -62,7 +62,7 @@ try {
     $summary['turnaround'] = $row['turnaround'] !== null ? (float) $row['turnaround'] : null;
 
     $stmt = $pdo->prepare("SELECT DATE_FORMAT(date_received, '%Y-%m') AS ym, COUNT(*) FROM tickets
-        WHERE date_received BETWEEN ? AND ? GROUP BY ym");
+        WHERE archived_at IS NULL AND date_received BETWEEN ? AND ? GROUP BY ym");
     $stmt->execute($window);
     foreach ($stmt->fetchAll(PDO::FETCH_KEY_PAIR) as $ym => $n) {
         if (isset($receivedByMonth[$ym])) {
@@ -71,7 +71,7 @@ try {
     }
 
     $stmt = $pdo->prepare("SELECT DATE_FORMAT(released_at, '%Y-%m') AS ym, SUM(total_cost) FROM tickets
-        WHERE status = 'released' AND released_at BETWEEN ? AND ? GROUP BY ym");
+        WHERE archived_at IS NULL AND status = 'released' AND released_at BETWEEN ? AND ? GROUP BY ym");
     $stmt->execute([$from, $toEnd]);
     foreach ($stmt->fetchAll(PDO::FETCH_KEY_PAIR) as $ym => $sum) {
         if (isset($revenueByMonth[$ym])) {
@@ -83,7 +83,7 @@ try {
             SUM(t.status = 'released') AS completed,
             COALESCE(SUM(CASE WHEN t.status = 'released' THEN t.total_cost END), 0) AS revenue
         FROM tickets t INNER JOIN services s ON s.id = t.service_id
-        WHERE t.date_received BETWEEN ? AND ?
+        WHERE t.archived_at IS NULL AND t.date_received BETWEEN ? AND ?
         GROUP BY s.id ORDER BY tickets DESC, revenue DESC");
     $stmt->execute($window);
     $services = $stmt->fetchAll();
@@ -95,7 +95,7 @@ try {
             COALESCE(SUM(CASE WHEN t.status = 'released' THEN t.total_cost END), 0) AS revenue,
             AVG(CASE WHEN t.status = 'released' THEN DATEDIFF(t.released_at, t.date_received) END) AS turnaround
         FROM users u
-        LEFT JOIN tickets t ON t.technician_id = u.id AND t.date_received BETWEEN ? AND ?
+        LEFT JOIN tickets t ON t.technician_id = u.id AND t.archived_at IS NULL AND t.date_received BETWEEN ? AND ?
         WHERE u.role = 'technician'
         GROUP BY u.id ORDER BY completed DESC, assigned DESC, u.full_name");
     $stmt->execute($window);
@@ -103,7 +103,7 @@ try {
 
     $stmt = $pdo->prepare('SELECT d.device_type, COUNT(*) AS n FROM tickets t
         INNER JOIN devices d ON d.id = t.device_id
-        WHERE t.date_received BETWEEN ? AND ? GROUP BY d.device_type ORDER BY n DESC');
+        WHERE t.archived_at IS NULL AND t.date_received BETWEEN ? AND ? GROUP BY d.device_type ORDER BY n DESC');
     $stmt->execute($window);
     $deviceTypes = $stmt->fetchAll();
 } catch (PDOException $e) {

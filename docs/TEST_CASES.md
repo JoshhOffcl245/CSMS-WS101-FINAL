@@ -33,13 +33,13 @@ Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://l
 | 23 | Remember username cookie | tick "Remember my username" | Username pre-filled next time | Pre-filled after logout | Pass |
 | 24 | Toggle dark mode | click "Dark mode" | Theme changes and stays after reload | Cookie saved for 1 year | Pass |
 | 25 | Logout | click Log out | Session destroyed, back to login | Redirected to login; dashboard requires login again | Pass |
-| 26 | Mark Ready for Pickup without proof | ticket CS-000002 as rexter | Blocked | "Upload at least one photo or video of the finished work…" | Pass |
+| 26 | Mark Ready for Pickup without proof | ticket T-002 as rexter | Blocked | "Upload at least one photo or video of the finished work…" | Pass |
 | 27 | Upload proof photo + video + disguised PHP file | proof.png, clip.mp4, fake.jpg | Photo and video saved, fake file rejected | "2 file(s) uploaded. Skipped — fake.jpg…" | Pass |
 | 28 | Upload a 6 MB photo | big.png | Rejected | "photo is too large (max 5 MB)." | Pass |
 | 29 | Open a proof file directly or while logged out | /uploads/proofs/…, media.php as guest | Blocked | 403 / redirected to login | Pass |
 | 30 | Remove the last proof of a Ready ticket | Remove | Blocked | "must keep at least one proof file." | Pass |
 | 31 | Technician updates a ticket assigned to someone else | joshua on rexter's ticket | Blocked and logged | "Only the assigned technician or an admin can update this ticket." | Pass |
-| 32 | Technician opens a released ticket | joshua on CS-000001 | Read-only | "locked. Only an admin can change it." | Pass |
+| 32 | Technician opens a released ticket | joshua on T-001 | Read-only | "locked. Only an admin can change it." | Pass |
 | 33 | Claim an unassigned ticket | Assign to me | Ticket assigned, note logged | "The ticket is now assigned to you." | Pass |
 | 34 | Cancel a ticket without a reason | status = cancelled, empty note | Validation error | "Give a reason when cancelling a ticket." | Pass |
 | 35 | Log in before admin approval | new account testtech | Refused | "waiting for admin approval or has been disabled." | Pass |

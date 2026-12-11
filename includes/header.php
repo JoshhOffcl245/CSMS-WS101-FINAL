@@ -8,9 +8,9 @@ if ($user) {
     try {
         if (is_admin()) {
             $navBadges['users'] = (int) db()->query('SELECT COUNT(*) FROM users WHERE is_active = 0')->fetchColumn();
-            $navBadges['tickets'] = (int) db()->query("SELECT COUNT(*) FROM tickets WHERE technician_id IS NULL AND status IN ('pending','diagnosing','in_repair')")->fetchColumn();
+            $navBadges['tickets'] = (int) db()->query("SELECT COUNT(*) FROM tickets WHERE archived_at IS NULL AND technician_id IS NULL AND status IN ('pending','diagnosing','in_repair')")->fetchColumn();
         } else {
-            $stmt = db()->prepare("SELECT COUNT(*) FROM tickets WHERE technician_id = ? AND status IN ('pending','diagnosing','in_repair')");
+            $stmt = db()->prepare("SELECT COUNT(*) FROM tickets WHERE archived_at IS NULL AND technician_id = ? AND status IN ('pending','diagnosing','in_repair')");
             $stmt->execute([$user['id']]);
             $navBadges['tickets'] = (int) $stmt->fetchColumn();
         }

@@ -10,12 +10,13 @@ function load_ticket(int $id): ?array
 {
     $stmt = db()->prepare('SELECT t.*, d.device_type, d.brand, d.model, d.serial_number,
                                   c.id AS customer_id, c.full_name AS customer_name, c.phone, c.email,
-                                  s.service_name, u.full_name AS technician_name
+                                  s.service_name, u.full_name AS technician_name, ab.full_name AS archived_by_name
                            FROM tickets t
                            INNER JOIN devices d   ON d.id = t.device_id
                            INNER JOIN customers c ON c.id = d.customer_id
                            INNER JOIN services s  ON s.id = t.service_id
                            LEFT JOIN users u      ON u.id = t.technician_id
+                           LEFT JOIN users ab     ON ab.id = t.archived_by
                            WHERE t.id = ?');
     $stmt->execute([$id]);
     return $stmt->fetch() ?: null;
@@ -28,6 +29,14 @@ if (!$ticket) {
 }
 $update['status'] = $ticket['status'];
 $canWork = can_work_on($ticket);
+$archived = $ticket['archived_at'] !== null;
+
+// Archived tickets are read-only: no claim, reassignment or status change until an admin restores them.
+if ($archived && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    log_activity('Blocked change on archived ticket ' . $ticket['ticket_code']);
+    flash('error', 'This ticket is archived. An admin must restore it before it can be changed.');
+    redirect("pages/tickets/view.php?id=$id");
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'claim') {
     verify_csrf();
@@ -164,7 +173,7 @@ $defaultStage = in_array($ticket['status'], ['pending', 'diagnosing'], true) ? '
 $flowIndex = array_search($ticket['status'], STATUS_FLOW, true);
 
 $technicians = [];
-if (is_admin()) {
+if (is_admin() && !$archived) {
     try {
         $technicians = db()->query("SELECT id, full_name FROM users WHERE role = 'technician' AND is_active = 1 ORDER BY full_name")->fetchAll(PDO::FETCH_KEY_PAIR);
     } catch (PDOException $e) {
@@ -184,7 +193,7 @@ require __DIR__ . '/../../includes/header.php';
     </div>
     <div class="actions no-print">
         <?php if (is_admin()): ?>
-            <?= delete_button('delete.php', $id, 'Delete ticket ' . $ticket['ticket_code'] . ' and its notes? This cannot be undone.', false) ?>
+            <?= archive_button($id, $ticket['ticket_code'], $archived, false) ?>
         <?php endif; ?>
         <button type="button" class="btn" data-print><?= icon('printer') ?>Print job slip</button>
         <?php if ($canWork): ?><a class="btn" href="form.php?id=<?= $id ?>"><?= icon('pencil') ?>Edit ticket</a><?php endif; ?>
@@ -195,6 +204,10 @@ require __DIR__ . '/../../includes/header.php';
     <strong>CSMS · Computer Service Desk</strong>
     <span>Job order · printed <?= date('M j, Y g:i A') ?></span>
 </div>
+
+<?php if ($archived): ?>
+    <div class="alert alert-info no-print" role="status"><strong>Archived</strong> on <?= format_date($ticket['archived_at'], 'M j, Y g:i A') ?> by <?= e($ticket['archived_by_name'] ?? 'a deleted user') ?>. This ticket is read-only<?= is_admin() ? '. Use Restore to make it active again.' : ' until an admin restores it.' ?></div>
+<?php endif; ?>
 
 <?php if ($ticket['status'] === 'cancelled'): ?>
     <div class="alert alert-error">This ticket was cancelled. See the progress log for the reason.</div>
@@ -312,7 +325,7 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 
     <div class="stack">
-    <?php if (is_admin()): ?>
+    <?php if (is_admin() && !$archived): ?>
     <section class="card no-print">
         <div class="card-head"><h2>Assignment<span class="sub">Who is working on this repair</span></h2></div>
         <form method="post" class="assign-form">
@@ -359,7 +372,9 @@ require __DIR__ . '/../../includes/header.php';
         <?php else: ?>
             <div class="locked-note no-print">
                 <?= icon('lock') ?>
-                <?php if (in_array($ticket['status'], ['released', 'cancelled'], true)): ?>
+                <?php if ($archived): ?>
+                    <p>This ticket is <strong>archived</strong> and locked.</p>
+                <?php elseif (in_array($ticket['status'], ['released', 'cancelled'], true)): ?>
                     <p>This ticket is <strong><?= e(TICKET_STATUSES[$ticket['status']]) ?></strong> and locked. Only an admin can change it.</p>
                 <?php elseif ($ticket['technician_id'] === null): ?>
                     <p>This ticket has no technician yet. Take the job to start working on it.</p>

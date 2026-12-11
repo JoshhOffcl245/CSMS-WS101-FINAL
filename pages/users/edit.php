@@ -84,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 
             log_activity(
-                "Updated user #$id ({$account['username']}) role={$data['role']}"
+                "Updated user {$account['user_code']} ({$account['username']}) role={$data['role']}"
             );
 
 
@@ -129,7 +129,7 @@ require __DIR__ . '/../../includes/header.php';
         <p class="eyebrow">
             <a href="index.php">Users</a>
             <?= icon('chevron-right') ?>
-            <span class="mono"><?= e($account['username']) ?></span>
+            <span class="mono"><?= e($account['user_code'] . ' · ' . $account['username']) ?></span>
         </p>
 
 

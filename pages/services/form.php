@@ -35,10 +35,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($isEdit) {
                 $params[] = $id;
                 db()->prepare('UPDATE services SET service_name = ?, description = ?, base_price = ?, is_active = ? WHERE id = ?')->execute($params);
-                log_activity("Updated service #$id");
+                log_activity("Updated service {$service['service_code']}");
             } else {
-                db()->prepare('INSERT INTO services (service_name, description, base_price, is_active) VALUES (?, ?, ?, ?)')->execute($params);
-                log_activity('Added service "' . $data['service_name'] . '"');
+                [, $code] = insert_with_code('services', 'INSERT INTO services (service_name, description, base_price, is_active) VALUES (?, ?, ?, ?)', $params);
+                log_activity("Added service $code (" . $data['service_name'] . ')');
             }
             flash('success', 'Service saved.');
             redirect('pages/services/index.php');
@@ -59,7 +59,7 @@ require __DIR__ . '/../../includes/header.php';
 ?>
 <div class="page-head">
     <div>
-        <p class="eyebrow"><a href="index.php">Services</a> <?= icon('chevron-right') ?> <?= $isEdit ? 'Edit' : 'New' ?></p>
+        <p class="eyebrow"><a href="index.php">Services</a> <?= icon('chevron-right') ?> <?= $isEdit ? e($service['service_code']) : 'New' ?></p>
         <h1><?= e($pageTitle) ?></h1>
     </div>
 </div>

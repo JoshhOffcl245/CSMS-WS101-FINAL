@@ -6,15 +6,15 @@ $q = trim((string) ($_GET['q'] ?? ''));
 $customers = [];
 
 try {
-    $sql = 'SELECT c.id, c.full_name, c.phone, c.email, c.address,
+    $sql = 'SELECT c.id, c.customer_code, c.full_name, c.phone, c.email, c.address,
                    COUNT(DISTINCT d.id) AS device_count, COUNT(t.id) AS ticket_count, MAX(t.date_received) AS last_visit
             FROM customers c
             LEFT JOIN devices d ON d.customer_id = c.id
-            LEFT JOIN tickets t ON t.device_id = d.id';
+            LEFT JOIN tickets t ON t.device_id = d.id AND t.archived_at IS NULL';
     $params = [];
     if ($q !== '') {
-        $sql .= ' WHERE c.full_name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?';
-        $params = array_fill(0, 3, "%$q%");
+        $sql .= ' WHERE c.customer_code LIKE ? OR c.full_name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.id = ?';
+        $params = [...array_fill(0, 4, "%$q%"), code_to_id($q, 'C-')];
     }
     $sql .= ' GROUP BY c.id ORDER BY c.full_name';
 
@@ -40,7 +40,7 @@ require __DIR__ . '/../../includes/header.php';
 
 <form class="toolbar card" method="get">
     <label class="sr-only" for="customer-q">Search customers</label>
-    <input id="customer-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, phone or email">
+    <input id="customer-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Search code, name, phone or email">
     <button class="btn" type="submit">Search</button>
     <?php if ($q !== ''): ?><a class="btn btn-ghost" href="index.php"><?= icon('x') ?>Clear</a><?php endif; ?>
 </form>
@@ -55,10 +55,11 @@ require __DIR__ . '/../../includes/header.php';
     <p class="result-count"><?= count($customers) ?> customer<?= count($customers) === 1 ? '' : 's' ?></p>
     <div class="table-wrap card">
         <table data-table>
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th class="num">Devices</th><th class="num">Tickets</th><th>Last visit</th><th></th></tr></thead>
+            <thead><tr><th>Code</th><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th class="num">Devices</th><th class="num">Tickets</th><th>Last visit</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($customers as $c): ?>
                 <tr>
+                    <td data-sort="<?= (int) $c['id'] ?>"><span class="code-tag"><?= e($c['customer_code']) ?></span></td>
                     <td><a class="user-cell" href="view.php?id=<?= (int) $c['id'] ?>"><?= avatar(['full_name' => $c['full_name']], 'avatar avatar-sm') ?><strong><?= e($c['full_name']) ?></strong></a></td>
                     <td class="mono"><?= e($c['phone']) ?></td>
                     <td><?= $c['email'] ? e($c['email']) : '<span class="muted">—</span>' ?></td>

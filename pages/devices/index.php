@@ -9,18 +9,19 @@ try {
     $where = [];
     $params = [];
     if ($filters['q'] !== '') {
-        $where[] = '(d.brand LIKE ? OR d.model LIKE ? OR d.serial_number LIKE ? OR c.full_name LIKE ?)';
-        array_push($params, ...array_fill(0, 4, '%' . $filters['q'] . '%'));
+        $where[] = '(d.device_code LIKE ? OR d.brand LIKE ? OR d.model LIKE ? OR d.serial_number LIKE ? OR c.full_name LIKE ? OR d.id = ?)';
+        array_push($params, ...array_fill(0, 5, '%' . $filters['q'] . '%'));
+        $params[] = code_to_id($filters['q'], 'D-');
     }
     if (in_array($filters['type'], DEVICE_TYPES, true)) {
         $where[] = 'd.device_type = ?';
         $params[] = $filters['type'];
     }
 
-    $sql = 'SELECT d.*, c.full_name AS customer_name, COUNT(t.id) AS ticket_count
+    $sql = 'SELECT d.*, c.customer_code, c.full_name AS customer_name, COUNT(t.id) AS ticket_count
             FROM devices d
             INNER JOIN customers c ON c.id = d.customer_id
-            LEFT JOIN tickets t ON t.device_id = d.id'
+            LEFT JOIN tickets t ON t.device_id = d.id AND t.archived_at IS NULL'
         . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
         . ' GROUP BY d.id ORDER BY d.created_at DESC, d.id DESC';
 
@@ -47,7 +48,7 @@ require __DIR__ . '/../../includes/header.php';
 
 <form class="toolbar card" method="get">
     <label class="sr-only" for="device-q">Search devices</label>
-    <input id="device-q" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Search brand, model, serial, owner">
+    <input id="device-q" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Search code, brand, model, serial, owner">
     <select name="type" aria-label="Filter by device type">
         <option value="">All types</option>
         <?php foreach (DEVICE_TYPES as $type): ?>
@@ -68,14 +69,15 @@ require __DIR__ . '/../../includes/header.php';
     <p class="result-count"><?= count($devices) ?> device<?= count($devices) === 1 ? '' : 's' ?></p>
     <div class="table-wrap card">
         <table data-table>
-            <thead><tr><th>Device</th><th>Type</th><th>Serial no.</th><th>Owner</th><th class="num">Tickets</th><th></th></tr></thead>
+            <thead><tr><th>Code</th><th>Device</th><th>Type</th><th>Serial no.</th><th>Owner</th><th class="num">Tickets</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($devices as $d): ?>
                 <tr>
+                    <td data-sort="<?= (int) $d['id'] ?>"><span class="code-tag"><?= e($d['device_code']) ?></span></td>
                     <td><strong><?= e($d['brand'] . ' ' . $d['model']) ?></strong></td>
                     <td><span class="device-type"><?= e($d['device_type']) ?></span></td>
                     <td class="mono"><?= $d['serial_number'] ? e($d['serial_number']) : '<span class="muted">—</span>' ?></td>
-                    <td><a href="<?= e(url('pages/customers/view.php?id=' . $d['customer_id'])) ?>"><?= e($d['customer_name']) ?></a></td>
+                    <td><a href="<?= e(url('pages/customers/view.php?id=' . $d['customer_id'])) ?>"><?= e($d['customer_code'] . ' · ' . $d['customer_name']) ?></a></td>
                     <td class="num"><?= (int) $d['ticket_count'] ?></td>
                     <td class="row-actions">
                         <a class="btn btn-sm btn-ghost" href="<?= e(url('pages/tickets/form.php?device_id=' . $d['id'])) ?>"><?= icon('plus') ?>Ticket</a>

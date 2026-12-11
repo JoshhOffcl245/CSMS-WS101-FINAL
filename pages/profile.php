@@ -75,7 +75,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-head">
     <div>
         <h1>My profile</h1>
-        <p class="muted">Manage your personal details, photo and password.</p>
+        <p class="muted"><span class="code-tag"><?= e($account['user_code']) ?></span> Manage your personal details, photo and password.</p>
     </div>
 </div>
 

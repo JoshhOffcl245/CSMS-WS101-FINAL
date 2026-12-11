@@ -172,9 +172,12 @@ function clear_failed_logins(string $username): void
 }
 
 // Ticket permission: admins can change any ticket; technicians only tickets assigned to them
-// that are not yet released or cancelled.
+// that are not yet released or cancelled. Archived tickets are read-only for everyone until restored.
 function can_work_on(array $ticket): bool
 {
+    if (!empty($ticket['archived_at'])) {
+        return false;
+    }
     if (is_admin()) {
         return true;
     }

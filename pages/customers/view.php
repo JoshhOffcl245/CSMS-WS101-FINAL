@@ -18,12 +18,12 @@ if (!$customer) {
 $devices = $tickets = [];
 try {
     $stmt = db()->prepare('SELECT d.*, COUNT(t.id) AS ticket_count
-                           FROM devices d LEFT JOIN tickets t ON t.device_id = d.id
+                           FROM devices d LEFT JOIN tickets t ON t.device_id = d.id AND t.archived_at IS NULL
                            WHERE d.customer_id = ? GROUP BY d.id ORDER BY d.created_at DESC');
     $stmt->execute([$id]);
     $devices = $stmt->fetchAll();
 
-    $stmt = db()->prepare(ticket_list_sql() . ' WHERE c.id = ?' . TICKET_ORDER);
+    $stmt = db()->prepare(ticket_list_sql() . ' WHERE c.id = ? AND t.archived_at IS NULL' . TICKET_ORDER);
     $stmt->execute([$id]);
     $tickets = $stmt->fetchAll();
 } catch (PDOException $e) {
@@ -44,7 +44,7 @@ require __DIR__ . '/../../includes/header.php';
 ?>
 <div class="page-head">
     <div>
-        <p class="eyebrow"><a href="index.php">Customers</a> <?= icon('chevron-right') ?> Profile</p>
+        <p class="eyebrow"><a href="index.php">Customers</a> <?= icon('chevron-right') ?> <?= e($customer['customer_code']) ?></p>
         <h1><?= e($customer['full_name']) ?></h1>
         <p class="muted">
             <span class="mono"><?= e($customer['phone']) ?></span>
@@ -79,7 +79,7 @@ require __DIR__ . '/../../includes/header.php';
         <div class="device-grid">
             <?php foreach ($devices as $d): ?>
                 <div class="device-card">
-                    <span class="device-type"><?= e($d['device_type']) ?></span>
+                    <span class="device-type"><?= e($d['device_code'] . ' · ' . $d['device_type']) ?></span>
                     <strong><?= e($d['brand'] . ' ' . $d['model']) ?></strong>
                     <small class="mono muted"><?= $d['serial_number'] ? 'S/N ' . e($d['serial_number']) : 'No serial' ?></small>
                     <small class="muted"><?= (int) $d['ticket_count'] ?> ticket(s)</small>

@@ -75,6 +75,15 @@ const FIELD_RULES = [
 
 const PROOF_STAGES = ['before' => 'Before repair', 'after' => 'After repair'];
 
+// Display-code prefix and the column that stores it, per table.
+const CODE_COLUMNS = [
+    'tickets'   => ['T-', 'ticket_code'],
+    'customers' => ['C-', 'customer_code'],
+    'devices'   => ['D-', 'device_code'],
+    'services'  => ['S-', 'service_code'],
+    'users'     => ['U-', 'user_code'],
+];
+
 // Open urgent tickets first, then newest received.
 const TICKET_ORDER = " ORDER BY (t.priority = 'urgent' AND t.status NOT IN ('released', 'cancelled')) DESC, t.date_received DESC, t.id DESC";
 
@@ -191,6 +200,8 @@ function icon(string $name): string
         'trending-up' => '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
         'timer'     => '<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
         'calendar'  => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        'archive'   => '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+        'rotate-ccw' => '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
         'x-circle'  => '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
     ];
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -587,15 +598,40 @@ function is_duplicate(PDOException $e): bool
     return ($e->errorInfo[1] ?? null) === 1062;
 }
 
-// Ticket codes are the auto-increment id, zero-padded: id 42 becomes CS-000042.
-function ticket_code(int $id): string
+// Display code = prefix + id padded to 3 digits: id 5 becomes T-005, id 1000 stays T-1000 (never truncated).
+function format_code(string $prefix, int $id): string
 {
-    return sprintf('CS-%06d', $id);
+    return $prefix . str_pad((string) $id, 3, '0', STR_PAD_LEFT);
+}
+
+// "C-012", "c-12" and "12" all mean id 12. Returns 0 (no record has it) when the search is not a code.
+function code_to_id(string $q, string $prefix): int
+{
+    return preg_match('/^(?:' . preg_quote($prefix, '/') . ')?0*(\d{1,9})$/i', trim($q), $m) ? (int) $m[1] : 0;
+}
+
+// The code needs the new auto-increment id, so the row is inserted first and its code set in the same transaction.
+function insert_with_code(string $table, string $sql, array $params): array
+{
+    [$prefix, $column] = CODE_COLUMNS[$table];
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare($sql)->execute($params);
+        $id = (int) $pdo->lastInsertId();
+        $code = format_code($prefix, $id);
+        $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$code, $id]);
+        $pdo->commit();
+        return [$id, $code];
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
 }
 
 // Shared delete logic for every module: admin only, POST only, CSRF checked, record must exist.
 // MySQL error 1451 means a foreign key still points to this row (ON DELETE RESTRICT).
-function handle_delete(string $table, string $label, string $redirectTo, ?callable $filesFor = null): never
+function handle_delete(string $table, string $label, string $redirectTo): never
 {
     require_admin();
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -604,20 +640,15 @@ function handle_delete(string $table, string $label, string $redirectTo, ?callab
     verify_csrf();
 
     $id = (int) ($_POST['id'] ?? 0);
-    if (!find_record($table, $id)) {
+    $record = find_record($table, $id);
+    if (!$record) {
         flash('error', "$label not found or already deleted.");
         redirect($redirectTo);
     }
 
     try {
-        $files = $filesFor ? $filesFor($id) : [];
         db()->prepare("DELETE FROM {$table} WHERE id = ?")->execute([$id]);
-        foreach ($files as $path) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-        }
-        log_activity("Deleted $label #$id");
+        log_activity("Deleted $label " . $record[CODE_COLUMNS[$table][1]]);
         flash('success', "$label deleted.");
     } catch (PDOException $e) {
         if (($e->errorInfo[1] ?? null) === 1451) {
@@ -634,14 +665,33 @@ function handle_delete(string $table, string $label, string $redirectTo, ?callab
 // the service, and the assigned technician (LEFT JOIN because a ticket may be unassigned).
 function ticket_list_sql(): string
 {
-    return 'SELECT t.id, t.ticket_code, t.status, t.priority, t.total_cost, t.date_received, t.due_date,
+    return 'SELECT t.id, t.ticket_code, t.status, t.priority, t.total_cost, t.date_received, t.due_date, t.archived_at,
                    c.id AS customer_id, c.full_name AS customer_name, c.phone AS customer_phone,
-                   d.device_type, d.brand, d.model, s.service_name, u.full_name AS technician_name
+                   d.device_type, d.brand, d.model, s.service_name, u.full_name AS technician_name,
+                   ab.full_name AS archived_by_name
             FROM tickets t
             INNER JOIN devices d   ON d.id = t.device_id
             INNER JOIN customers c ON c.id = d.customer_id
             INNER JOIN services s  ON s.id = t.service_id
-            LEFT JOIN users u      ON u.id = t.technician_id';
+            LEFT JOIN users u      ON u.id = t.technician_id
+            LEFT JOIN users ab     ON ab.id = t.archived_by';
+}
+
+// Archive replaces delete: POST + CSRF like delete_button, and app.js asks for confirmation first.
+function archive_button(int $id, string $code, bool $restore = false, bool $compact = true): string
+{
+    $label = $restore ? 'Restore' : 'Archive';
+    $iconName = $restore ? 'rotate-ccw' : 'archive';
+    $confirm = $restore
+        ? "Restore ticket $code? It will show in lists, counts and reports again."
+        : "Archive ticket $code? It will be hidden from lists, counts and reports. An admin can restore it later.";
+    $button = $compact
+        ? '<button type="submit" class="btn-icon" title="' . $label . '" aria-label="' . $label . ' ticket ' . e($code) . '">' . icon($iconName) . '</button>'
+        : '<button type="submit" class="btn">' . icon($iconName) . $label . '</button>';
+    return '<form method="post" action="' . e(url('pages/tickets/archive.php')) . '" class="inline" data-confirm="' . e($confirm)
+        . '" data-confirm-action="' . $label . '" data-confirm-tone="neutral">' . csrf_field()
+        . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="action" value="' . strtolower($label) . '">'
+        . $button . '</form>';
 }
 
 // Turns the search/filter inputs into a WHERE clause with ? placeholders and a matching parameter list.
@@ -651,10 +701,14 @@ function ticket_filters(array $input, array $user): array
     $where = [];
     $params = [];
 
+    // Archived tickets are hidden everywhere except the admin-only Archived tab.
+    $where[] = !empty($input['archived']) && is_admin() ? 't.archived_at IS NOT NULL' : 't.archived_at IS NULL';
+
     $q = trim((string) ($input['q'] ?? ''));
     if ($q !== '') {
-        $where[] = '(t.ticket_code LIKE ? OR c.full_name LIKE ? OR d.brand LIKE ? OR d.model LIKE ?)';
+        $where[] = '(t.ticket_code LIKE ? OR c.full_name LIKE ? OR d.brand LIKE ? OR d.model LIKE ? OR t.id = ?)';
         array_push($params, ...array_fill(0, 4, "%$q%"));
+        $params[] = code_to_id($q, 'T-');
     }
     if (isset(TICKET_STATUSES[$input['status'] ?? ''])) {
         $where[] = 't.status = ?';
@@ -669,5 +723,5 @@ function ticket_filters(array $input, array $user): array
         $params[] = $user['id'];
     }
 
-    return [$where ? ' WHERE ' . implode(' AND ', $where) : '', $params];
+    return [' WHERE ' . implode(' AND ', $where), $params];
 }
