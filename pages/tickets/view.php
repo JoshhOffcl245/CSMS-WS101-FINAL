@@ -173,6 +173,18 @@ $afterCount = count(array_filter($proofs, fn($p) => $p['stage'] === 'after'));
 $beforeCount = count(array_filter($proofs, fn($p) => $p['stage'] === 'before' && $p['media_type'] === 'photo'));
 $needsProof = !$afterCount && !in_array($ticket['status'], ['released', 'cancelled'], true);
 $needsBefore = !$beforeCount && $ticket['status'] === 'pending';
+// The badge names the photo the next step needs, so a Pending ticket is not told it lacks an after photo.
+if ($afterCount) {
+    $proofBadge = [true, $afterCount . ' after-repair file(s)'];
+} elseif (in_array($ticket['status'], ['in_repair', 'ready'], true)) {
+    $proofBadge = [false, 'After photo required'];
+} elseif ($needsBefore) {
+    $proofBadge = [false, 'Before photo required'];
+} elseif ($beforeCount) {
+    $proofBadge = [true, $beforeCount . ' before-repair photo(s)'];
+} else {
+    $proofBadge = null;
+}
 $nextStatus = next_status($ticket['status']);
 $nextNeedsBefore = $nextStatus !== null && needs_before_photo($ticket['status'], $nextStatus) && !$beforeCount;
 $nextBlocked = $nextNeedsBefore || ($nextStatus !== null && in_array($nextStatus, PROOF_REQUIRED_STATUSES, true) && !$afterCount);
@@ -261,7 +273,7 @@ require __DIR__ . '/../../includes/header.php';
     <section class="card proof-card no-print" id="proof">
         <div class="card-head">
             <h2>Repair photos<span class="sub">Device condition before repair and proof of the finished work</span></h2>
-            <span class="proof-state <?= $afterCount ? 'is-ok' : 'is-missing' ?>"><?= $afterCount ? $afterCount . ' after-repair file(s)' : 'After photo required' ?></span>
+            <?php if ($proofBadge): ?><span class="proof-state <?= $proofBadge[0] ? 'is-ok' : 'is-missing' ?>"><?= e($proofBadge[1]) ?></span><?php endif; ?>
         </div>
 
         <?php if ($needsBefore && $canWork): ?>

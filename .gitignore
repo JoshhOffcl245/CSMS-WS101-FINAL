@@ -8,6 +8,7 @@ uploads/*
 !uploads/proofs/
 uploads/proofs/*
 !uploads/proofs/.htaccess
+!uploads/proofs/sample_*.png
 logs/*.log
 .env
 .env.*

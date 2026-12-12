@@ -168,3 +168,11 @@ INSERT INTO ticket_notes (ticket_id, user_id, note, created_at) VALUES
 (2, 3, 'Status changed: Pending → In Repair. Replacement panel ordered, arriving Nov 14.', '2026-11-11 09:00:00'),
 (3, 2, 'Status changed: Diagnosing → Ready for Pickup. Ran 3 cleaning cycles, test print OK.', '2026-11-13 14:05:00'),
 (5, 3, 'Status changed: Pending → Diagnosing. Found 2 trojans, running full scan.', '2026-11-16 13:30:00');
+
+INSERT INTO ticket_proofs (ticket_id, user_id, file_name, media_type, stage, mime_type, file_size, caption, created_at) VALUES
+(1, 2, 'sample_t001_before.png', 'photo', 'before', 'image/png', 18006, 'Sample photo (demo data)', '2026-11-02 10:05:00'),
+(1, 2, 'sample_t001_after.png',  'photo', 'after',  'image/png', 17767, 'Sample photo (demo data)', '2026-11-04 16:35:00'),
+(2, 3, 'sample_t002_before.png', 'photo', 'before', 'image/png', 19546, 'Sample photo (demo data)', '2026-11-10 09:40:00'),
+(3, 2, 'sample_t003_before.png', 'photo', 'before', 'image/png', 17618, 'Sample photo (demo data)', '2026-11-12 11:20:00'),
+(3, 2, 'sample_t003_after.png',  'photo', 'after',  'image/png', 17384, 'Sample photo (demo data)', '2026-11-13 14:00:00'),
+(5, 3, 'sample_t005_before.png', 'photo', 'before', 'image/png', 19015, 'Sample photo (demo data)', '2026-11-16 13:20:00');
