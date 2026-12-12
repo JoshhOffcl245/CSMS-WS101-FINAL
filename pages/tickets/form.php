@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'service_id'        => ['required', 'in:' . implode(',', array_keys($serviceOptions))],
         'technician_id'     => ['in:' . implode(',', array_keys($technicianOptions))],
         'priority'          => ['required', 'in:' . implode(',', array_keys(PRIORITIES))],
-        'issue_description' => ['required', 'min:5', 'max:1000'],
+        'issue_description' => ['required', 'min:5', 'max:1000', 'has_letter'],
         'total_cost'        => ['money'],
         'date_received'     => ['required:Date received', 'date'],
         'due_date'          => ['date:Promised date'],
@@ -145,7 +145,7 @@ require __DIR__ . '/../../includes/header.php';
         </div>
         <div class="form-grid">
             <div class="field-wide"><?= form_select('device_id', 'Customer device', $deviceOptions, $data, $errors, 'Select a device', 'required') ?></div>
-            <?= form_textarea('issue_description', 'Reported issue', $data, $errors, 'required maxlength="1000" placeholder="e.g. Laptop does not power on after a liquid spill"') ?>
+            <?= form_textarea('issue_description', 'Reported issue', $data, $errors, 'required maxlength="1000" placeholder="e.g. Laptop does not power on after a liquid spill" ' . rules_attr('has_letter')) ?>
         </div>
     </div>
 

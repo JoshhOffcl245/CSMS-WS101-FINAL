@@ -71,7 +71,7 @@ Anyone can open the Register page, but new accounts are created as technicians a
 
 ### 2.3 Ticket workflow
 
-Pending → Diagnosing → In Repair → Ready for Pickup → Released. A ticket can be Cancelled at any open stage, but a reason is required. Every status change is saved together with a note in `ticket_notes`, inside a database transaction. A ticket cannot move to Ready for Pickup or Released until at least one proof photo or video has been uploaded. Released and cancelled tickets are locked for technicians.
+Pending → Diagnosing → In Repair → Ready for Pickup → Released. A ticket can be Cancelled at any open stage, but a reason is required. Every status change is saved together with a note in `ticket_notes`, inside a database transaction. A ticket cannot move to Diagnosing (or skip from Pending to a later stage) until a before-repair photo of the device has been uploaded to that ticket, and the last before-repair photo cannot be removed once the ticket is past Pending. A ticket cannot move to Ready for Pickup or Released until at least one proof photo or video has been uploaded. Released and cancelled tickets are locked for technicians.
 
 Tickets are never deleted. An admin can **archive** a ticket instead: it is hidden from the ticket list, search, the dashboard, counts and reports, but its notes and proof files are kept. Archived tickets are listed in the admin-only **Archived** tab, are read-only, and can be **restored** to the active list. Both actions are written to the activity log.
 
@@ -270,7 +270,7 @@ All screenshots are in `docs/screenshots/`.
 
 ### C. Server-side validation
 
-`validate()` in `includes/functions.php` checks required fields, minimum and maximum length, email format, PH mobile numbers, username and password strength, money amounts and real calendar dates. Pages add rules that depend on the data, such as "due date cannot be earlier than the date received" and "give a reason when cancelling". Errors appear under each field (`field_error()`) or above the form, and `form_input()` refills the values the user typed (screenshot 17).
+`validate()` in `includes/functions.php` checks required fields, minimum and maximum length, email format, PH mobile numbers, username and password strength, money amounts and real calendar dates. Device fields have format rules too: a model must include at least one letter ("Aspire 5", not "44444") and a serial number must include at least one digit ("55555" or "LEN-M70-1102", not "ABCDEFG"). The `has_letter` rule rejects a customer address or a reported issue made only of numbers or symbols, such as "777" or "215632", while still allowing numbers inside normal text ("123 Main Street"). Pages add rules that depend on the data, such as "due date cannot be earlier than the date received", "give a reason when cancelling" and "upload a before-repair photo before Diagnosing" (checked against the saved `ticket_proofs` rows of that ticket, not the form's default stage). Errors appear under each field (`field_error()`) or above the form, and `form_input()` refills the values the user typed (screenshot 17).
 
 ### D. MySQL database and relationships
 
@@ -296,7 +296,7 @@ Registration (`pages/register.php`), login (`pages/login.php`) and logout (`page
 - `session_regenerate_id(true)` on login; `logout_user()` clears and destroys the session; session cookie is httponly and SameSite=Lax.
 - Login lockout after 5 failed attempts in 15 minutes.
 - Uploads are checked by their real content (`getimagesize`, `finfo`), saved with random names, and `uploads/proofs/` blocks direct access through `.htaccess`.
-- Database settings are kept only in `config/database.php`.
+- Database settings are kept only in `config/database.php`. The online host's password lives in `config/local.php`, which is kept out of Git and out of the shared ZIP (`config/local.example.php` holds placeholders).
 
 ### I. Code and file structure
 
@@ -312,7 +312,11 @@ Tested on XAMPP (PHP 8.5, MariaDB 10.11) on localhost, first on 2026-11-21.
 
 Re-tested on 2026-12-03 after the final changes: cases 1–10, 14–20, 22, 23, 25 and 38–42 were run again against `http://localhost/csms_ws101/` and all passed. The other cases were last run on 2026-11-21.
 
-Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run against a local copy of the database with an admin and a technician account (HTTP requests, then the database and `logs/activity.log` were checked) and all passed. Cases 43–64 (form validation update) are listed in `docs/TEST_CASES.md`.
+Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://localhost/csms_ws101/` (HTTP form posts, then the database was checked so only valid records were saved) and all passed. Case 64 is the automated rule check, run with `C:\xampp\php\php.exe tests/validation_test.php`.
+
+Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run against a local copy of the database with an admin and a technician account (HTTP requests, then the database and `logs/activity.log` were checked) and all passed.
+
+Before-repair photo and validation update on 2026-12-12: cases 82–93 were run against `http://localhost/csms_ws101/` with an admin and a technician account (HTTP requests, then the database was checked; the local database was backed up first and restored afterwards) and all passed. Case 94 is the automated rule check, run with `C:\xampp\php\php.exe tests/validation_test.php`. Case 94 replaces "5000" as an accepted model with a rejected one, because a model now needs a letter.
 
 | # | Test case | Input | Expected result | Actual result | Pass/Fail |
 |---|-----------|-------|-----------------|---------------|-----------|
@@ -358,6 +362,28 @@ Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run ag
 | 40 | Reports with a preset range | Last 30 days | Totals and charts for that range | Range shows "Last 30 days" | Pass |
 | 41 | Reports with the end date before the start date | from 2026-12-01, to 2026-11-01 | Validation error, default range shown | "The end date cannot be before the start date." | Pass |
 | 42 | Reports with an impossible date | from 2026-02-30 | Validation error | "Enter a valid start date." | Pass |
+| 43 | Two customers with the same address | "Matina, Davao City" for two new customers | Both saved | Both saved, no duplicate error | Pass |
+| 44 | Customer email with characters after the extension | jun@gmail.com12332 | Validation error, not saved | "The email must end with a letters-only extension such as .com or .ph, with nothing after it." | Pass |
+| 45 | Customer email without a username | @gmail.com | Validation error | "Email needs exactly one @ with a name before it and a domain after it, like name@example.com." | Pass |
+| 46 | Customer email without a domain | jun@ | Validation error | "Email needs exactly one @ with a name before it and a domain after it, like name@example.com." | Pass |
+| 47 | Customer email with a space or two dots | ju n@gmail.com, jun@gmail..com | Validation error | "Email cannot contain spaces." / "The domain can only use letters, numbers and hyphens, with no dots next to each other, like gmail.com." | Pass |
+| 48 | Customer email or mobile already used | existing email / existing mobile | Still blocked | "This email is already used by another customer." / "This mobile number is already registered to another customer." | Pass |
+| 49 | New device with every required field empty | blank form | One error per field | "Owner is required.", "Device type is required.", "Brand is required.", "Model is required." | Pass |
+| 50 | Device brand with only numbers | 12345 | Validation error | "Brand must include at least one letter, like Acer or HP." | Pass |
+| 51 | Device brand with symbols | Acer!! | Validation error | "Brand can only use letters, numbers, spaces and . & ' + -" | Pass |
+| 52 | Device model starting with a symbol | @Aspire | Validation error | "Model can only use letters, numbers, spaces and . ( ) / + _ # -" | Pass |
+| 53 | Serial number with a space | SN 12 | Validation error | "Serial number cannot contain spaces." | Pass |
+| 54 | Device type not in the list (edited request) | Toaster | Validation error | "Select a valid Device type." | Pass |
+| 55 | Device owner not in the list (edited request) | 999999, abc | Validation error | "Select a valid Customer." | Pass |
+| 56 | Valid device, then the same serial again | Acer / Aspire 5 (A515-56) / ZZQA-0001 | First saved, second refused | Saved; then "This serial number is already registered." | Pass |
+| 57 | Ticket with Date received empty | blank | Validation error | "Date received is required." | Pass |
+| 58 | Ticket date in the wrong format | 12/11/2026 | Validation error | "Date received must be a real calendar date with a 4-digit year." | Pass |
+| 59 | Ticket with an impossible date | 2026-02-30, 2026-13-01, 20266-01-01 | Validation error, no rollover to March | "Date received must be a real calendar date with a 4-digit year." | Pass |
+| 60 | Ticket received in the future | tomorrow | Validation error | "Date received cannot be in the future. Use today or an earlier date." | Pass |
+| 61 | Promised date before Date received, together with another field error | received today, promised yesterday, no device | Both errors shown | "Device is required." and "Promised date cannot be earlier than the date received." | Pass |
+| 62 | Impossible promised date | 2026-04-31 | Validation error | "Promised date must be a real calendar date with a 4-digit year." | Pass |
+| 63 | Valid ticket dates and boundaries | received today + promised today; received yesterday + no promised date; promised 9999-12-31 | All saved | All three saved | Pass |
+| 64 | Automated validation rule check | tests/validation_test.php (86 checks: emails, brands, models, serials, device types, dates) | All checks pass | 86 PASS, 0 FAIL | Pass |
 | 65 | Ticket list shows codes | Tickets page | Codes like T-005, no old CS- codes | T-001 … T-007 shown | Pass |
 | 66 | Codes on the other lists | Customers, Devices, Services, Users | C-, D-, S-, U- codes shown | C-001, D-001, S-001, U-001 shown | Pass |
 | 67 | Search a ticket by code | q = T-005, t-5, 5 | Ticket 5 found each time | T-005 listed for all three | Pass |
@@ -375,6 +401,19 @@ Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run ag
 | 79 | New records get codes | add a customer and a ticket | Next codes assigned on save | C-006 and the next T- code saved | Pass |
 | 80 | Migration on an existing database | old schema + migration file, with a ticket id 1000 | Codes backfilled, nothing truncated | T-001 … T-007 and T-1000; fresh install from csms_ws101.sql also works | Pass |
 | 81 | Automated code and validation checks | tests/validation_test.php (100 checks) | All checks pass | 100 PASS, 0 FAIL | Pass |
+| 82 | Mark Diagnosing without a before-repair photo | T-004 (Pending) as admin, status = diagnosing | Blocked, status unchanged | "Upload a before-repair photo of the device before marking it Diagnosing."; still Pending | Pass |
+| 83 | Skip from Pending straight to In Repair without a photo | T-004, status = in_repair (edited request) | Blocked | Same message for In Repair; still Pending | Pass |
+| 84 | Photo in the wrong category or on the wrong ticket | after-repair photo on T-004; before-repair photo on T-007; stage = bogus (edited request) | None of them unlock Diagnosing on T-004 | Still blocked; the bogus stage was saved as After repair | Pass |
+| 85 | Before-repair notice on a Pending ticket | open T-004 with no before photo | Notice shown; "Mark as Diagnosing" replaced by an upload hint | "Before-repair photo needed." and "Upload a before-repair photo before marking it Diagnosing." | Pass |
+| 86 | Mark Diagnosing after a before-repair photo is uploaded | upload a PNG with stage Before repair, then status = diagnosing (admin on T-004; joshua on a ticket he claimed) | Status changed and logged | Both moved to Diagnosing; "Status changed: Pending → Diagnosing." in the progress log | Pass |
+| 87 | Remove the only before-repair photo of a Diagnosing ticket | Remove on T-004 | Blocked; after-repair files can still be removed | Before photo kept; the after-repair photo was removed | Pass |
+| 88 | Cancel a Pending ticket that has no photo | status = cancelled, note "Customer withdrew" | Allowed | Ticket cancelled | Pass |
+| 89 | Moving back to Diagnosing, and the Ready rule | T-002 (In Repair) to diagnosing, then to ready, with no photos | Both blocked with their own message | Before-repair message, then "Upload at least one photo or video of the finished work…" | Pass |
+| 90 | Customer address with only numbers | 777, then "Purok 2, Barangay San Isidro" | First rejected and not saved, second saved | "Use at least one letter, not only numbers or symbols.", then saved | Pass |
+| 91 | Device model with only numbers | 44444 | Validation error, not saved | "Model must include at least one letter, like Aspire 5." | Pass |
+| 92 | Serial number without a digit, then a valid device | ABCDEFG; then HP-250 G8 / LEN-M70-1102 | First rejected and not saved, second saved | "Serial number must include at least one digit, like 55555 or LEN-M70-1102.", then saved | Pass |
+| 93 | Reported issue with only numbers | 215632, then "Screen displays error 404" | First rejected and not saved, second saved as Pending | "Use at least one letter, not only numbers or symbols.", then saved | Pass |
+| 94 | Automated rule check | tests/validation_test.php (149 checks: adds serial digit, model letter, address and issue letter rules, and which status changes need a before photo) | All checks pass | 149 PASS, 0 FAIL | Pass |
 
 ---
 
@@ -398,7 +437,7 @@ Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run ag
 
 ## 8. Conclusion
 
-CSMS meets the requirements of the WS101 final project: it is a plain PHP and MySQL application with 8 related tables, full CRUD on several tables, JOIN queries, search and filters, server-side validation, error handling with a log file, registration and login with hashed passwords, two roles with access control, prepared statements, output escaping and an organized folder structure. Beyond the minimum, it adds proof-of-completion uploads, a ticket workflow with a progress log, ticket archiving with restore, readable record codes, reports, an activity log, CSRF protection and login lockout. All 81 test cases in the test log passed.
+CSMS meets the requirements of the WS101 final project: it is a plain PHP and MySQL application with 8 related tables, full CRUD on several tables, JOIN queries, search and filters, server-side validation, error handling with a log file, registration and login with hashed passwords, two roles with access control, prepared statements, output escaping and an organized folder structure. Beyond the minimum, it adds proof-of-completion uploads, a ticket workflow with a progress log, ticket archiving with restore, readable record codes, reports, an activity log, CSRF protection and login lockout. All 94 test cases in the test log passed.
 
 ---
 

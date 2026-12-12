@@ -30,6 +30,12 @@ const PROOF_TYPES = [
 
 const PROOF_REQUIRED_STATUSES = ['ready', 'released'];
 
+// Diagnosing (or skipping past it) needs a photo of the device as it came in.
+function needs_before_photo(string $from, string $to): bool
+{
+    return $from !== $to && ($to === 'diagnosing' || ($from === 'pending' && $to !== 'cancelled'));
+}
+
 // The normal order a repair moves through; used for the progress stepper and the "next step" button.
 const STATUS_FLOW = ['pending', 'diagnosing', 'in_repair', 'ready', 'released'];
 
@@ -66,10 +72,15 @@ const FIELD_RULES = [
     'model' => [
         ['^[\p{L}\p{N} .()\/+_#-]*$', 'Model can only use letters, numbers, spaces and . ( ) / + _ # -', true],
         ['^[\p{L}\p{N}]', 'Model must start with a letter or number.', false],
+        ['\p{L}', 'Model must include at least one letter, like Aspire 5.', false],
     ],
     'serial_number' => [
         ['^\S*$', 'Serial number cannot contain spaces.', true],
         ['^[A-Za-z0-9-]*$', 'Serial number can only use letters, numbers and hyphens (-).', true],
+        ['\d', 'Serial number must include at least one digit, like 55555 or LEN-M70-1102.', false],
+    ],
+    'has_letter' => [
+        ['\p{L}', 'Use at least one letter, not only numbers or symbols.', false],
     ],
 ];
 
@@ -573,10 +584,11 @@ function upload_proof(array $file): array
     return ['ok' => true, 'file_name' => $fileName, 'media_type' => $mediaType, 'mime_type' => $mime, 'file_size' => (int) $file['size']];
 }
 
-function proof_count(int $ticketId): int
+// After-repair proof may be a photo or video; the before-repair requirement counts photos only.
+function proof_count(int $ticketId, string $stage = 'after'): int
 {
-    $stmt = db()->prepare("SELECT COUNT(*) FROM ticket_proofs WHERE ticket_id = ? AND stage = 'after'");
-    $stmt->execute([$ticketId]);
+    $stmt = db()->prepare('SELECT COUNT(*) FROM ticket_proofs WHERE ticket_id = ? AND stage = ?' . ($stage === 'before' ? " AND media_type = 'photo'" : ''));
+    $stmt->execute([$ticketId, $stage]);
     return (int) $stmt->fetchColumn();
 }
 

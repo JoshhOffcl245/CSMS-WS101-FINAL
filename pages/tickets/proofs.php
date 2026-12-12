@@ -90,6 +90,8 @@ if ($action === 'delete') {
         flash('error', 'You can only remove files you uploaded.');
     } elseif ($proof['stage'] === 'after' && in_array($ticket['status'], PROOF_REQUIRED_STATUSES, true) && proof_count($ticketId) <= 1) {
         flash('error', 'This ticket is marked ' . TICKET_STATUSES[$ticket['status']] . ', so it must keep at least one proof file.');
+    } elseif ($proof['stage'] === 'before' && $proof['media_type'] === 'photo' && !in_array($ticket['status'], ['pending', 'cancelled'], true) && proof_count($ticketId, 'before') <= 1) {
+        flash('error', 'This ticket is already past Pending, so it must keep at least one before-repair photo.');
     } else {
         try {
             db()->prepare('DELETE FROM ticket_proofs WHERE id = ?')->execute([$proof['id']]);

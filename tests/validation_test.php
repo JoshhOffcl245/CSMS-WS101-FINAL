@@ -39,18 +39,47 @@ foreach (['Acer', 'HP', '3M', 'Hewlett-Packard', 'AT&T', "Levi's", 'Lenovo Inc.'
 foreach (['', '12345', '@cer', 'Acer!', 'Acer<script>', '-Acer', str_repeat('A', 51)] as $v) {
     check("brand rejected: '$v'", field_error_for($v, ['required:Brand', 'max:50', 'brand']) !== null);
 }
-foreach (['Aspire 5', 'ThinkPad T14 Gen 3', 'XPS 15 (9520)', 'A515-56', 'LaserJet Pro M404dn', 'MB/2021', '5000'] as $v) {
+foreach (['Aspire 5', 'ThinkPad T14 Gen 3', 'XPS 15 (9520)', 'A515-56', 'LaserJet Pro M404dn', 'MB/2021', 'ThinkPad X1', 'HP-250 G8', 'Señal 5'] as $v) {
     check("model accepted: $v", field_error_for($v, ['required:Model', 'max:80', 'model']) === null);
 }
-foreach (['', '  ', '-Aspire', 'Aspire@5', 'Aspire;DROP', '<b>', str_repeat('M', 81)] as $v) {
+foreach (['', '  ', '-Aspire', 'Aspire@5', 'Aspire;DROP', '<b>', str_repeat('M', 81), '5000', '44444', '123456', '!!!@@@', '2021/05'] as $v) {
     check("model rejected: '$v'", field_error_for(trim($v), ['required:Model', 'max:80', 'model']) !== null);
 }
-foreach (['', 'SN-12345', 'C02XK1ABJGH5', '5CD1234XYZ'] as $v) {
+foreach (['', 'SN-12345', 'C02XK1ABJGH5', '5CD1234XYZ', '55555', 'LEN-M70-1102', 'ABC12345', 'ABC-123'] as $v) {
     check("serial accepted: '$v'", field_error_for($v, ['max:80', 'serial_number']) === null);
 }
-foreach (['SN 12345', 'SN#123', 'SN/123', 'ñ123', str_repeat('9', 81)] as $v) {
+foreach (['SN 12345', 'SN#123', 'SN/123', 'ñ123', str_repeat('9', 81), 'gsdgsdsfsd', 'ABCDEFG', '---'] as $v) {
     check("serial rejected: $v", field_error_for($v, ['max:80', 'serial_number']) !== null);
 }
+check('serial without a digit gives a clear message',
+    str_contains((string) field_error_for('ABCDEFG', ['serial_number']), 'at least one digit'));
+check('numbers-only model gives a clear message',
+    str_contains((string) field_error_for('44444', ['model']), 'at least one letter'));
+
+// New customer: address / new ticket: reported issue
+foreach (['123 Main Street', 'Purok 2, Barangay San Isidro', 'Block 5 Lot 10', 'Matina, Davao City', 'Sto. Niño', ''] as $v) {
+    check("address accepted: '$v'", field_error_for($v, ['max:255', 'has_letter']) === null);
+}
+foreach (['777', '123456', '!!!@@@', '#12-34', str_repeat('a', 256)] as $v) {
+    check("address rejected: '$v'", field_error_for($v, ['max:255', 'has_letter']) !== null);
+}
+foreach (['Laptop not turning on', 'Screen displays error 404', 'Battery is not charging', 'No POST, 3 beeps'] as $v) {
+    check("issue accepted: $v", field_error_for($v, ['required', 'min:5', 'max:1000', 'has_letter']) === null);
+}
+foreach (['', '215632', '123456', '!!!@@@', '12345 67890 !!', 'Fan'] as $v) {
+    check("issue rejected: '$v'", field_error_for($v, ['required', 'min:5', 'max:1000', 'has_letter']) !== null);
+}
+check('numbers-only issue gives the has_letter message',
+    field_error_for('215632', ['required', 'min:5', 'max:1000', 'has_letter']) === FIELD_RULES['has_letter'][0][1]);
+
+// Before-repair photo rule: which status changes need one
+foreach ([['pending', 'diagnosing'], ['pending', 'in_repair'], ['pending', 'ready'], ['in_repair', 'diagnosing'], ['released', 'diagnosing']] as [$from, $to]) {
+    check("before photo needed: $from -> $to", needs_before_photo($from, $to));
+}
+foreach ([['pending', 'cancelled'], ['pending', 'pending'], ['diagnosing', 'diagnosing'], ['diagnosing', 'in_repair'], ['in_repair', 'ready'], ['ready', 'released']] as [$from, $to]) {
+    check("before photo not needed: $from -> $to", !needs_before_photo($from, $to));
+}
+
 check('device type outside the list is rejected', field_error_for('Toaster', ['required', 'in:' . implode(',', DEVICE_TYPES)]) !== null);
 check('device type from the list is accepted', field_error_for('Laptop', ['required', 'in:' . implode(',', DEVICE_TYPES)]) === null);
 

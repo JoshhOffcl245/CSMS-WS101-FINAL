@@ -110,6 +110,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors && $statusChanged && in_array($update['status'], PROOF_REQUIRED_STATUSES, true) && proof_count($id) === 0) {
         $errors['status'] = 'Upload at least one photo or video of the finished work before marking it ' . TICKET_STATUSES[$update['status']] . '.';
     }
+    // Checked against saved ticket_proofs rows, so the form's default "Before repair" choice is not enough.
+    if (!$errors && needs_before_photo($ticket['status'], $update['status']) && proof_count($id, 'before') === 0) {
+        $errors['status'] = 'Upload a before-repair photo of the device before marking it ' . TICKET_STATUSES[$update['status']] . '.';
+    }
     if (!$errors && $update['status'] === 'cancelled' && $statusChanged && $update['note'] === '') {
         $errors['note'] = 'Give a reason when cancelling a ticket.';
     }
@@ -166,9 +170,12 @@ try {
     log_error('Loading ticket proofs failed', $e);
 }
 $afterCount = count(array_filter($proofs, fn($p) => $p['stage'] === 'after'));
+$beforeCount = count(array_filter($proofs, fn($p) => $p['stage'] === 'before' && $p['media_type'] === 'photo'));
 $needsProof = !$afterCount && !in_array($ticket['status'], ['released', 'cancelled'], true);
+$needsBefore = !$beforeCount && $ticket['status'] === 'pending';
 $nextStatus = next_status($ticket['status']);
-$nextBlocked = $nextStatus !== null && in_array($nextStatus, PROOF_REQUIRED_STATUSES, true) && !$afterCount;
+$nextNeedsBefore = $nextStatus !== null && needs_before_photo($ticket['status'], $nextStatus) && !$beforeCount;
+$nextBlocked = $nextNeedsBefore || ($nextStatus !== null && in_array($nextStatus, PROOF_REQUIRED_STATUSES, true) && !$afterCount);
 $defaultStage = in_array($ticket['status'], ['pending', 'diagnosing'], true) ? 'before' : 'after';
 $flowIndex = array_search($ticket['status'], STATUS_FLOW, true);
 
@@ -257,6 +264,9 @@ require __DIR__ . '/../../includes/header.php';
             <span class="proof-state <?= $afterCount ? 'is-ok' : 'is-missing' ?>"><?= $afterCount ? $afterCount . ' after-repair file(s)' : 'After photo required' ?></span>
         </div>
 
+        <?php if ($needsBefore && $canWork): ?>
+            <div class="alert alert-info" role="status"><strong>Before-repair photo needed.</strong> Upload a photo of the device as it came in, with the stage set to <strong>Before repair</strong>. The ticket cannot move to <strong>Diagnosing</strong> until one is saved.</div>
+        <?php endif; ?>
         <?php if ($needsProof && $canWork): ?>
             <p class="muted small">Take a <strong>before</strong> photo when the device comes in, then add a photo or video of the finished repair. The ticket cannot be marked <strong>Ready for Pickup</strong> or <strong>Released</strong> without it.</p>
         <?php endif; ?>
@@ -348,7 +358,7 @@ require __DIR__ . '/../../includes/header.php';
         <?php if ($canWork && $nextStatus !== null): ?>
             <div class="next-step no-print">
                 <?php if ($nextBlocked): ?>
-                    <p><?= icon('camera') ?><span>Upload an after-repair photo before marking it <strong><?= e(TICKET_STATUSES[$nextStatus]) ?></strong>.</span></p>
+                    <p><?= icon('camera') ?><span>Upload <?= $nextNeedsBefore ? 'a before-repair' : 'an after-repair' ?> photo before marking it <strong><?= e(TICKET_STATUSES[$nextStatus]) ?></strong>.</span></p>
                     <a class="btn btn-block" href="#proof"><?= icon('upload') ?>Go to proof upload</a>
                 <?php else: ?>
                     <form method="post"<?= $nextStatus === 'released' ? ' data-confirm="Mark ' . e($ticket['ticket_code']) . ' as Released? Do this once the customer has picked up the device. Technicians can no longer change released tickets." data-confirm-action="Mark as Released" data-confirm-tone="neutral"' : '' ?>>

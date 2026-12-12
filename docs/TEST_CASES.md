@@ -8,6 +8,8 @@ Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://l
 
 Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run against a local copy of the database with an admin and a technician account (HTTP requests, then the database and `logs/activity.log` were checked) and all passed.
 
+Before-repair photo and validation update on 2026-12-12: cases 82–93 were run against `http://localhost/csms_ws101/` with an admin and a technician account (HTTP requests, then the database was checked; the local database was backed up first and restored afterwards) and all passed. Case 94 is the automated rule check, run with `C:\xampp\php\php.exe tests/validation_test.php`. Case 94 replaces "5000" as an accepted model with a rejected one, because a model now needs a letter.
+
 | # | Test case | Input | Expected result | Actual result | Pass/Fail |
 |---|-----------|-------|-----------------|---------------|-----------|
 | 1 | Login with correct credentials | admin / Admin@123 | Goes to the dashboard with a welcome message | Redirected to dashboard | Pass |
@@ -91,3 +93,16 @@ Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run ag
 | 79 | New records get codes | add a customer and a ticket | Next codes assigned on save | C-006 and the next T- code saved | Pass |
 | 80 | Migration on an existing database | old schema + migration file, with a ticket id 1000 | Codes backfilled, nothing truncated | T-001 … T-007 and T-1000; fresh install from csms_ws101.sql also works | Pass |
 | 81 | Automated code and validation checks | tests/validation_test.php (100 checks) | All checks pass | 100 PASS, 0 FAIL | Pass |
+| 82 | Mark Diagnosing without a before-repair photo | T-004 (Pending) as admin, status = diagnosing | Blocked, status unchanged | "Upload a before-repair photo of the device before marking it Diagnosing."; still Pending | Pass |
+| 83 | Skip from Pending straight to In Repair without a photo | T-004, status = in_repair (edited request) | Blocked | Same message for In Repair; still Pending | Pass |
+| 84 | Photo in the wrong category or on the wrong ticket | after-repair photo on T-004; before-repair photo on T-007; stage = bogus (edited request) | None of them unlock Diagnosing on T-004 | Still blocked; the bogus stage was saved as After repair | Pass |
+| 85 | Before-repair notice on a Pending ticket | open T-004 with no before photo | Notice shown; "Mark as Diagnosing" replaced by an upload hint | "Before-repair photo needed." and "Upload a before-repair photo before marking it Diagnosing." | Pass |
+| 86 | Mark Diagnosing after a before-repair photo is uploaded | upload a PNG with stage Before repair, then status = diagnosing (admin on T-004; joshua on a ticket he claimed) | Status changed and logged | Both moved to Diagnosing; "Status changed: Pending → Diagnosing." in the progress log | Pass |
+| 87 | Remove the only before-repair photo of a Diagnosing ticket | Remove on T-004 | Blocked; after-repair files can still be removed | Before photo kept; the after-repair photo was removed | Pass |
+| 88 | Cancel a Pending ticket that has no photo | status = cancelled, note "Customer withdrew" | Allowed | Ticket cancelled | Pass |
+| 89 | Moving back to Diagnosing, and the Ready rule | T-002 (In Repair) to diagnosing, then to ready, with no photos | Both blocked with their own message | Before-repair message, then "Upload at least one photo or video of the finished work…" | Pass |
+| 90 | Customer address with only numbers | 777, then "Purok 2, Barangay San Isidro" | First rejected and not saved, second saved | "Use at least one letter, not only numbers or symbols.", then saved | Pass |
+| 91 | Device model with only numbers | 44444 | Validation error, not saved | "Model must include at least one letter, like Aspire 5." | Pass |
+| 92 | Serial number without a digit, then a valid device | ABCDEFG; then HP-250 G8 / LEN-M70-1102 | First rejected and not saved, second saved | "Serial number must include at least one digit, like 55555 or LEN-M70-1102.", then saved | Pass |
+| 93 | Reported issue with only numbers | 215632, then "Screen displays error 404" | First rejected and not saved, second saved as Pending | "Use at least one letter, not only numbers or symbols.", then saved | Pass |
+| 94 | Automated rule check | tests/validation_test.php (149 checks: adds serial digit, model letter, address and issue letter rules, and which status changes need a before photo) | All checks pass | 149 PASS, 0 FAIL | Pass |

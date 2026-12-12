@@ -9,3 +9,6 @@ uploads/*
 uploads/proofs/*
 !uploads/proofs/.htaccess
 logs/*.log
+.env
+.env.*
+*.zip

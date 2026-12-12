@@ -54,6 +54,7 @@ New accounts from the Register page are technicians and stay **pending** until a
 - **Proof of completion:** technicians upload photos (JPG, PNG, WEBP, up to 5 MB) or videos (MP4, WEBM, MOV, up to 25 MB) of the finished repair. Files are stored privately in `uploads/proofs/` and shown only to logged-in staff.
 - **Safeguards:**
   - A ticket cannot be marked **Ready for Pickup** or **Released** without at least one proof file, and its last proof cannot be removed.
+  - A ticket cannot move to **Diagnosing** until a **Before repair** photo of the device is uploaded to that ticket.
   - Only the assigned technician (or an admin) can update a ticket. Unassigned tickets have an **Assign to me** button.
   - Released and cancelled tickets are locked for technicians, and cancelling requires a reason.
   - 5 wrong passwords lock that username or IP for 15 minutes.
@@ -102,7 +103,7 @@ csms_ws101/
     ├── MANUSCRIPT.md     project manuscript (final version)
     ├── erd.svg / erd.png entity relationship diagram
     ├── screenshots/      main pages
-    ├── TEST_CASES.md     test log (64 cases)
+    ├── TEST_CASES.md     test log (94 cases)
     └── DEPLOYMENT.md     optional online hosting
 ```
 

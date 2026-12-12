@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'full_name' => ['required:Full name', 'min:2', 'max:100', 'person_name'],
         'phone'     => ['required:Mobile number', 'phone'],
         'email'     => ['email', 'max:120'],
-        'address'   => ['max:255'],
+        'address'   => ['max:255', 'has_letter'],
     ]);
 
 
@@ -152,7 +152,7 @@ require __DIR__ . '/../../includes/header.php';
         <?= form_input('full_name', 'Full name', $data, $errors, 'text', 'maxlength="100" placeholder="e.g. Maria Santos" autocomplete="name" required ' . rules_attr('person_name')) ?>
         <?= form_input('phone', 'Mobile number', $data, $errors, 'tel', 'inputmode="numeric" autocomplete="tel" placeholder="09171234567" required ' . rules_attr('phone')) ?>
         <?= form_input('email', 'Email (optional)', $data, $errors, 'email', 'maxlength="120" placeholder="name@example.com" autocomplete="email" ' . rules_attr('email')) ?>
-        <?= form_input('address', 'Address (optional)', $data, $errors, 'text', 'maxlength="255" placeholder="Street, barangay, city"') ?>
+        <?= form_input('address', 'Address (optional)', $data, $errors, 'text', 'maxlength="255" placeholder="Street, barangay, city" ' . rules_attr('has_letter')) ?>
     </div>
 
 

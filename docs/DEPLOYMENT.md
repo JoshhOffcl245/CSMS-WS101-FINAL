@@ -50,6 +50,16 @@ Make sure `logs/`, `uploads/` and `uploads/proofs/` are writable. Permission `75
 | Open `https://yoursite.com/config/local.php` | **403 Forbidden** |
 | Upload a proof photo on a ticket | The photo appears in the ticket's proof gallery |
 
+## Making a ZIP to submit or share
+
+Do not zip the project folder by hand. It holds `config/local.php` with the live database password, plus logs and uploaded photos. Commit your work, then build the ZIP from Git, which leaves out every ignored file (`config/local.php`, `.env` files, logs, uploads):
+
+```
+git archive --format=zip -o ../csms_ws101.zip HEAD
+```
+
+Check it before sending: `unzip -l ../csms_ws101.zip | grep -i "local.php\|\.env"` should list only `config/local.example.php`.
+
 ## Upload size on hosting
 
 The proof form shows the real upload limit. It uses the smaller of the app's own limit (5 MB photos, 25 MB videos) and the host's PHP limit. Free hosts often allow only around 10 MB per file, so record short videos, or upload them in 720p.
