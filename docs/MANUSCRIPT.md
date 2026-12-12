@@ -71,7 +71,7 @@ Anyone can open the Register page, but new accounts are created as technicians a
 
 ### 2.3 Ticket workflow
 
-Pending → Diagnosing → In Repair → Ready for Pickup → Released. A ticket can be Cancelled at any open stage, but a reason is required. Every status change is saved together with a note in `ticket_notes`, inside a database transaction. A ticket cannot move to Diagnosing (or skip from Pending to a later stage) until a before-repair photo of the device has been uploaded to that ticket, and the last before-repair photo cannot be removed once the ticket is past Pending. A ticket cannot move to Ready for Pickup or Released until at least one proof photo or video has been uploaded. Released and cancelled tickets are locked for technicians.
+Pending → Diagnosing → In Repair → Ready for Pickup → Released. A ticket can be Cancelled at any open stage, but a reason is required. Every status change is saved together with a note in `ticket_notes`, inside a database transaction. A ticket cannot move to Diagnosing (or skip from Pending to a later stage) until a before-repair photo of the device has been uploaded to that ticket (a before-repair upload must be a photo; videos are refused and never count), and the last before-repair photo cannot be removed once the ticket is past Pending. A ticket cannot move to Ready for Pickup or Released until at least one proof photo or video has been uploaded. Released and cancelled tickets are locked for technicians.
 
 Tickets are never deleted. An admin can **archive** a ticket instead: it is hidden from the ticket list, search, the dashboard, counts and reports, but its notes and proof files are kept. Archived tickets are listed in the admin-only **Archived** tab, are read-only, and can be **restored** to the active list. Both actions are written to the activity log.
 
@@ -174,9 +174,9 @@ The CASCADE rules on `ticket_notes` and `ticket_proofs` never run from the app, 
 | issue_description | TEXT | required | Problem reported by the customer |
 | status | ENUM(pending, diagnosing, in_repair, ready, released, cancelled) | default pending | Current stage |
 | priority | ENUM(low, normal, urgent) | default normal | Urgency |
-| total_cost | DECIMAL(10,2) | default 0.00 | Amount charged |
+| total_cost | DECIMAL(10,2) | default 0.00, CHECK ≥ 0 | Amount charged; `chk_tickets_cost` rejects a negative amount |
 | date_received | DATE | required | Intake date |
-| due_date | DATE | nullable | Promised date; must not be before date_received |
+| due_date | DATE | nullable, CHECK | Promised date; `chk_tickets_due` rejects a date before date_received |
 | released_at | DATETIME | nullable | Set when the ticket is released |
 | created_at | DATETIME | default now | Record creation time |
 | archived_at | DATETIME | nullable, indexed | When the ticket was archived; NULL means active |
@@ -192,7 +192,7 @@ The CASCADE rules on `ticket_notes` and `ticket_proofs` never run from the app, 
 | note | VARCHAR(700) | required | Status change text and/or note |
 | created_at | DATETIME | default now | When it was written |
 
-**ticket_proofs**: photos and videos of finished work.
+**ticket_proofs**: before-repair photos and after-repair photos and videos.
 
 | Column | Type | Key / rule | Description |
 |---|---|---|---|
@@ -201,6 +201,7 @@ The CASCADE rules on `ticket_notes` and `ticket_proofs` never run from the app, 
 | user_id | INT UNSIGNED | FK → users.id, nullable | Uploader |
 | file_name | VARCHAR(80) | UNIQUE | Random file name in `uploads/proofs/` |
 | media_type | ENUM('photo','video') | required | Kind of file |
+| stage | ENUM('before','after') | default after | Before repair (photos only) or after repair |
 | mime_type | VARCHAR(40) | required | Detected type, e.g. image/jpeg |
 | file_size | INT UNSIGNED | required | Size in bytes |
 | caption | VARCHAR(200) | nullable | Optional caption |
@@ -243,6 +244,13 @@ All screenshots are in `docs/screenshots/`.
 | 18 | Technician dashboard (no admin menu) | ![Technician dashboard](screenshots/18_dashboard_technician.png) |
 | 19 | Technician blocked from an admin page | ![Access denied](screenshots/19_access_denied.png) |
 | 20 | Dashboard on a phone | ![Mobile](screenshots/20_dashboard_mobile.png) |
+| 21 | Pending ticket with no before-repair photo: notice and upload hint | ![Before photo missing](screenshots/21_before_photo_missing.png) |
+| 22 | Diagnosing refused without a before-repair photo | ![Diagnosing blocked](screenshots/22_diagnosing_blocked.png) |
+| 23 | Before-repair video refused | ![Video rejected](screenshots/23_before_video_rejected.png) |
+| 24 | Before-repair photo uploaded (plain test image) | ![Before photo uploaded](screenshots/24_before_photo_uploaded.png) |
+| 25 | Ticket moved to Diagnosing after the photo | ![Diagnosing](screenshots/25_diagnosing_after_photo.png) |
+| 26 | Database refuses a negative cost (phpMyAdmin, test database) | ![Cost check](screenshots/26_db_check_cost.png) |
+| 27 | Database refuses a due date before the date received | ![Due date check](screenshots/27_db_check_due.png) |
 
 ---
 
@@ -270,11 +278,11 @@ All screenshots are in `docs/screenshots/`.
 
 ### C. Server-side validation
 
-`validate()` in `includes/functions.php` checks required fields, minimum and maximum length, email format, PH mobile numbers, username and password strength, money amounts and real calendar dates. Device fields have format rules too: a model must include at least one letter ("Aspire 5", not "44444") and a serial number must include at least one digit ("55555" or "LEN-M70-1102", not "ABCDEFG"). The `has_letter` rule rejects a customer address or a reported issue made only of numbers or symbols, such as "777" or "215632", while still allowing numbers inside normal text ("123 Main Street"). Pages add rules that depend on the data, such as "due date cannot be earlier than the date received", "give a reason when cancelling" and "upload a before-repair photo before Diagnosing" (checked against the saved `ticket_proofs` rows of that ticket, not the form's default stage). Errors appear under each field (`field_error()`) or above the form, and `form_input()` refills the values the user typed (screenshot 17).
+`validate()` in `includes/functions.php` checks required fields, minimum and maximum length, email format, PH mobile numbers, username and password strength, money amounts and real calendar dates. Device fields have format rules too: a model must include at least one letter ("Aspire 5", not "44444") and a serial number must include at least one digit ("55555" or "LEN-M70-1102", not "ABCDEFG"). The `has_letter` rule rejects a customer address or a reported issue made only of numbers or symbols, such as "777" or "215632", while still allowing numbers inside normal text ("123 Main Street"). Pages add rules that depend on the data, such as "due date cannot be earlier than the date received", "give a reason when cancelling" and "upload a before-repair photo before Diagnosing" (checked against the saved `ticket_proofs` photo rows of that ticket, not the form's default stage). A file sent with the stage Before repair must be a photo: `upload_proof()` reads the real type with `finfo` and refuses a video before it is saved, with the message "Before-repair evidence must be a photo. Videos are only allowed for other supported repair stages." (screenshot 23). After-repair uploads still take photos and videos. Errors appear under each field (`field_error()`) or above the form, and `form_input()` refills the values the user typed (screenshot 17).
 
 ### D. MySQL database and relationships
 
-8 related tables with primary keys, 9 foreign keys, UNIQUE constraints and suitable types (ENUM, DECIMAL, DATE, DATETIME). JOIN queries: `ticket_list_sql()` joins tickets, devices, customers, services and users; `customers/view.php`, `tickets/view.php`, the dashboard and the reports page also use JOINs and GROUP BY. Exported file: `database/csms_ws101.sql`.
+8 related tables with primary keys, 9 foreign keys, UNIQUE constraints and suitable types (ENUM, DECIMAL, DATE, DATETIME). Two CHECK constraints on `tickets` repeat the form rules inside the database, so a direct SQL change cannot bypass them: `chk_tickets_cost` (total_cost IS NULL OR total_cost >= 0) and `chk_tickets_due` (due_date IS NULL OR due_date >= date_received). MariaDB 10.11 enforces them (error 4025, screenshots 26 and 27); MySQL only enforces CHECK from 8.0.16. JOIN queries: `ticket_list_sql()` joins tickets, devices, customers, services and users; `customers/view.php`, `tickets/view.php`, the dashboard and the reports page also use JOINs and GROUP BY. Exported file: `database/csms_ws101.sql`.
 
 ### E. CRUD operations
 
@@ -295,7 +303,7 @@ Registration (`pages/register.php`), login (`pages/login.php`) and logout (`page
 - CSRF token on every POST form (`csrf_field()`, `verify_csrf()`).
 - `session_regenerate_id(true)` on login; `logout_user()` clears and destroys the session; session cookie is httponly and SameSite=Lax.
 - Login lockout after 5 failed attempts in 15 minutes.
-- Uploads are checked by their real content (`getimagesize`, `finfo`), saved with random names, and `uploads/proofs/` blocks direct access through `.htaccess`.
+- Uploads are checked by their real content (`getimagesize`, `finfo`), saved with random names, and `uploads/proofs/` blocks direct access through `.htaccess`. A before-repair upload is refused unless its content is a photo, even if a video is renamed to .png.
 - Database settings are kept only in `config/database.php`. The online host's password lives in `config/local.php`, which is kept out of Git and out of the shared ZIP (`config/local.example.php` holds placeholders).
 
 ### I. Code and file structure
@@ -317,6 +325,8 @@ Validation update on 2026-12-11: cases 11 and 43–64 were run against `http://l
 Archiving and record-code update on 2026-12-11: cases 17 and 65–81 were run against a local copy of the database with an admin and a technician account (HTTP requests, then the database and `logs/activity.log` were checked) and all passed.
 
 Before-repair photo and validation update on 2026-12-12: cases 82–93 were run against `http://localhost/csms_ws101/` with an admin and a technician account (HTTP requests, then the database was checked; the local database was backed up first and restored afterwards) and all passed. Case 94 is the automated rule check, run with `C:\xampp\php\php.exe tests/validation_test.php`. Case 94 replaces "5000" as an accepted model with a rejected one, because a model now needs a letter.
+
+Database constraint and before-repair video update on 2026-12-12: cases 95–100 were run with direct SQL against throwaway databases (a copy of the local data with `database/migrations/2026_12_12_ticket_check_constraints.sql` applied, and a fresh install from `csms_ws101.sql`); the working database `csms_ws101_db` was not changed. Cases 101–106 were run against `http://localhost/csms_ws101/` with HTTP requests as admin, joshua and rexter, then the database and `uploads/proofs/` were checked (the local database was backed up first and restored afterwards). Case 107 and screenshots 21–27 were taken in a browser the same way; the uploaded "photo" is a plain test PNG, not a picture of a device. Cases 108 and 109 are the automated checks. All passed. Screenshots exist only for cases 82, 85, 95, 98, 101, 103, 105 and 107; the evidence for the other cases, including 82–93, is the test script output.
 
 | # | Test case | Input | Expected result | Actual result | Pass/Fail |
 |---|-----------|-------|-----------------|---------------|-----------|
@@ -404,7 +414,7 @@ Before-repair photo and validation update on 2026-12-12: cases 82–93 were run 
 | 82 | Mark Diagnosing without a before-repair photo | T-004 (Pending) as admin, status = diagnosing | Blocked, status unchanged | "Upload a before-repair photo of the device before marking it Diagnosing."; still Pending | Pass |
 | 83 | Skip from Pending straight to In Repair without a photo | T-004, status = in_repair (edited request) | Blocked | Same message for In Repair; still Pending | Pass |
 | 84 | Photo in the wrong category or on the wrong ticket | after-repair photo on T-004; before-repair photo on T-007; stage = bogus (edited request) | None of them unlock Diagnosing on T-004 | Still blocked; the bogus stage was saved as After repair | Pass |
-| 85 | Before-repair notice on a Pending ticket | open T-004 with no before photo | Notice shown; "Mark as Diagnosing" replaced by an upload hint | "Before-repair photo needed." and "Upload a before-repair photo before marking it Diagnosing." | Pass |
+| 85 | Before-repair notice on a Pending ticket | open T-004 with no before photo | Notice shown; the next-step button ("Mark as Diagnosing", built in view.php as "Mark as " + status name) replaced by an upload hint and a "Go to proof upload" link (see case 107) | "Before-repair photo needed." and "Upload a before-repair photo before marking it Diagnosing." | Pass |
 | 86 | Mark Diagnosing after a before-repair photo is uploaded | upload a PNG with stage Before repair, then status = diagnosing (admin on T-004; joshua on a ticket he claimed) | Status changed and logged | Both moved to Diagnosing; "Status changed: Pending → Diagnosing." in the progress log | Pass |
 | 87 | Remove the only before-repair photo of a Diagnosing ticket | Remove on T-004 | Blocked; after-repair files can still be removed | Before photo kept; the after-repair photo was removed | Pass |
 | 88 | Cancel a Pending ticket that has no photo | status = cancelled, note "Customer withdrew" | Allowed | Ticket cancelled | Pass |
@@ -414,6 +424,21 @@ Before-repair photo and validation update on 2026-12-12: cases 82–93 were run 
 | 92 | Serial number without a digit, then a valid device | ABCDEFG; then HP-250 G8 / LEN-M70-1102 | First rejected and not saved, second saved | "Serial number must include at least one digit, like 55555 or LEN-M70-1102.", then saved | Pass |
 | 93 | Reported issue with only numbers | 215632, then "Screen displays error 404" | First rejected and not saved, second saved as Pending | "Use at least one letter, not only numbers or symbols.", then saved | Pass |
 | 94 | Automated rule check | tests/validation_test.php (149 checks: adds serial digit, model letter, address and issue letter rules, and which status changes need a before photo) | All checks pass | 149 PASS, 0 FAIL | Pass |
+| 95 | Negative total cost, straight to the database | UPDATE total_cost = -1 and -500; INSERT with -1 (migrated copy and fresh install) | Rejected by the database | "#4025 CONSTRAINT `chk_tickets_cost` failed" each time (screenshot 26) | Pass |
+| 96 | Zero and positive total cost | UPDATE total_cost = 0, 100, 1500.50; INSERT with 0 | Accepted | All accepted (rolled back afterwards) | Pass |
+| 97 | Empty (NULL) total cost | UPDATE total_cost = NULL | Never stored as NULL, because the column is NOT NULL | XAMPP's MariaDB runs in non-strict mode, so NULL was stored as 0.00 with warning 1048; a strict-mode server rejects it | Pass |
+| 98 | Due date earlier than the date received | received 2026-12-01, due 2026-11-30 (UPDATE and INSERT) | Rejected by the database | "#4025 CONSTRAINT `chk_tickets_due` failed" (screenshot 27) | Pass |
+| 99 | Due date equal, later or empty | received 2026-12-01 with due 2026-12-01, 2026-12-05 and NULL | Accepted | All accepted | Pass |
+| 100 | Running the CHECK migration | the migration on a copy of the local data; again on the same copy; on a copy with a negative cost and an early due date; the rollback statement | Added once; second run refused; bad rows listed and the ALTER stops without changing data; rollback removes both | 0 → 2 constraints; "Duplicate CHECK constraint name"; step 1 listed T-001 and T-007, the ALTER failed with #4025 and the table checksum was unchanged; rollback left 0 | Pass |
+| 101 | Before-repair video | MP4 with stage Before repair on T-004 (admin); the same MP4 renamed .png and sent as image/png | Rejected with the photo-only message; no record and no file saved | "Before-repair evidence must be a photo. Videos are only allowed for other supported repair stages."; `ticket_proofs` and `uploads/proofs/` unchanged (screenshot 23) | Pass |
+| 102 | Photo and video in one Before repair upload | PNG and MP4, stage Before repair | Photo saved, video skipped | "1 file(s) uploaded. Skipped — clip.mp4: Before-repair evidence must be a photo…"; only the photo stored | Pass |
+| 103 | A before-repair video does not satisfy the Diagnosing rule | status = diagnosing after the rejected video; again with a before-stage video row added straight to `ticket_proofs` | Still blocked | "Upload a before-repair photo of the device before marking it Diagnosing."; still Pending (screenshot 22) | Pass |
+| 104 | After-repair photos and videos still upload | MP4 and PNG with stage After repair on T-004 | Both saved; neither unlocks Diagnosing | Saved as a video and a photo; Diagnosing still blocked | Pass |
+| 105 | Diagnosing after a valid before-repair photo | PNG with stage Before repair, then Mark as Diagnosing (admin on T-004 in the browser and over HTTP; joshua on T-007 after a rejected MP4) | Allowed | Both moved to Diagnosing (screenshots 24 and 25) | Pass |
+| 106 | Other users trying to get around the rule | rexter (not assigned) uploads to and changes the status of joshua's T-007; an upload with no login | Blocked, nothing saved | "Only the assigned technician or an admin can change proof for this ticket."; status unchanged; the logged-out request was sent to the login page | Pass |
+| 107 | Next-step button on the ticket page (follow-up to case 85) | T-004 in a browser, before and after the before-repair photo | Without the photo: hint and "Go to proof upload" instead of the button; with it: a "Mark as Diagnosing" button that changes the status | The label is built in view.php as "Mark as " + status name, which is why a text search for "Mark as Diagnosing" finds nothing; hint and link shown (screenshot 21); after the photo the "Mark as Diagnosing" button appeared and moved T-004 to Diagnosing (screenshot 25). The before-repair notice was also fixed to show as one paragraph | Pass |
+| 108 | Automated rule check, run again | tests/validation_test.php | Same as case 94 | 149 PASS, 0 FAIL | Pass |
+| 109 | Automated database constraint check | tests/db_constraint_test.php on a fresh install from csms_ws101.sql (17 checks) | All checks pass | 17 PASS, 0 FAIL | Pass |
 
 ---
 
@@ -437,7 +462,7 @@ Before-repair photo and validation update on 2026-12-12: cases 82–93 were run 
 
 ## 8. Conclusion
 
-CSMS meets the requirements of the WS101 final project: it is a plain PHP and MySQL application with 8 related tables, full CRUD on several tables, JOIN queries, search and filters, server-side validation, error handling with a log file, registration and login with hashed passwords, two roles with access control, prepared statements, output escaping and an organized folder structure. Beyond the minimum, it adds proof-of-completion uploads, a ticket workflow with a progress log, ticket archiving with restore, readable record codes, reports, an activity log, CSRF protection and login lockout. All 94 test cases in the test log passed.
+CSMS meets the requirements of the WS101 final project: it is a plain PHP and MySQL application with 8 related tables, full CRUD on several tables, JOIN queries, search and filters, server-side validation, error handling with a log file, registration and login with hashed passwords, two roles with access control, prepared statements, output escaping and an organized folder structure. Beyond the minimum, it adds proof-of-completion uploads, a ticket workflow with a progress log, ticket archiving with restore, readable record codes, reports, an activity log, CSRF protection, login lockout and database CHECK constraints on ticket cost and due date. All 109 test cases in the test log passed.
 
 ---
 
@@ -454,7 +479,7 @@ The logo and interface icons come from Lucide (https://lucide.dev). The logo is 
 3. In phpMyAdmin, create the database `csms_ws101_db`, select it, then import `database/csms_ws101.sql`.
 4. Open `http://localhost/csms_ws101/`.
 
-To upgrade a database created before 2026-12-11, import `database/migrations/2026_12_11_prefixed_codes_and_ticket_archive.sql` once instead of step 3. It adds the record codes and ticket archiving without deleting data.
+To upgrade a database created before 2026-12-11, import `database/migrations/2026_12_11_prefixed_codes_and_ticket_archive.sql` once instead of step 3. It adds the record codes and ticket archiving without deleting data. Then run `database/migrations/2026_12_12_ticket_check_constraints.sql`: its first query lists any ticket with a negative cost or an early due date, which must be fixed by hand before the constraints can be added.
 
 | Role | Username | Password |
 |---|---|---|

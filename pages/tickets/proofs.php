@@ -50,7 +50,7 @@ if ($action === 'upload') {
     $saved = [];
     $problems = [];
     foreach ($files as $file) {
-        $result = upload_proof($file);
+        $result = upload_proof($file, $stage);
         if (!$result['ok']) {
             $problems[] = basename((string) $file['name']) . ': ' . $result['error'];
             continue;

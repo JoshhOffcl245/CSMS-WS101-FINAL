@@ -85,6 +85,7 @@ const FIELD_RULES = [
 ];
 
 const PROOF_STAGES = ['before' => 'Before repair', 'after' => 'After repair'];
+const PROOF_BEFORE_PHOTO_ONLY = 'Before-repair evidence must be a photo. Videos are only allowed for other supported repair stages.';
 
 // Display-code prefix and the column that stores it, per table.
 const CODE_COLUMNS = [
@@ -548,7 +549,7 @@ function uploaded_files(array $field): array
 
 // Proof-of-completion upload (photo or video). The real file type is detected from its contents with finfo,
 // not from the extension, and the file is stored in uploads/proofs/, which blocks direct browser access.
-function upload_proof(array $file): array
+function upload_proof(array $file, string $stage = 'after'): array
 {
     if (in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
         return ['ok' => false, 'error' => 'file is larger than the server allows.'];
@@ -562,6 +563,10 @@ function upload_proof(array $file): array
         return ['ok' => false, 'error' => 'only JPG, PNG, WEBP photos or MP4, WEBM, MOV videos are allowed.'];
     }
     [$mediaType, $extension, $mime] = PROOF_TYPES[$detected];
+    // Checked on the detected type before the file is moved, so a rejected video leaves no file or row behind.
+    if ($stage === 'before' && $mediaType !== 'photo') {
+        return ['ok' => false, 'error' => PROOF_BEFORE_PHOTO_ONLY];
+    }
 
     $limit = proof_size_limit($mediaType);
     if ($file['size'] > $limit) {

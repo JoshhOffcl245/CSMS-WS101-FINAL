@@ -66,6 +66,8 @@ CREATE TABLE tickets (
     archived_at       DATETIME NULL DEFAULT NULL,
     archived_by       INT UNSIGNED NULL DEFAULT NULL,
     INDEX idx_tickets_archived_at (archived_at),
+    CONSTRAINT chk_tickets_cost CHECK (total_cost IS NULL OR total_cost >= 0),
+    CONSTRAINT chk_tickets_due  CHECK (due_date IS NULL OR due_date >= date_received),
     CONSTRAINT fk_tickets_device FOREIGN KEY (device_id)
         REFERENCES devices(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_tickets_service FOREIGN KEY (service_id)

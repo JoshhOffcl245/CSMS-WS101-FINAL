@@ -54,7 +54,7 @@ New accounts from the Register page are technicians and stay **pending** until a
 - **Proof of completion:** technicians upload photos (JPG, PNG, WEBP, up to 5 MB) or videos (MP4, WEBM, MOV, up to 25 MB) of the finished repair. Files are stored privately in `uploads/proofs/` and shown only to logged-in staff.
 - **Safeguards:**
   - A ticket cannot be marked **Ready for Pickup** or **Released** without at least one proof file, and its last proof cannot be removed.
-  - A ticket cannot move to **Diagnosing** until a **Before repair** photo of the device is uploaded to that ticket.
+  - A ticket cannot move to **Diagnosing** until a **Before repair** photo of the device is uploaded to that ticket. Before-repair uploads must be photos; videos are refused.
   - Only the assigned technician (or an admin) can update a ticket. Unassigned tickets have an **Assign to me** button.
   - Released and cancelled tickets are locked for technicians, and cancelling requires a reason.
   - 5 wrong passwords lock that username or IP for 15 minutes.
@@ -103,14 +103,14 @@ csms_ws101/
     ├── MANUSCRIPT.md     project manuscript (final version)
     ├── erd.svg / erd.png entity relationship diagram
     ├── screenshots/      main pages
-    ├── TEST_CASES.md     test log (94 cases)
+    ├── TEST_CASES.md     test log (109 cases)
     └── DEPLOYMENT.md     optional online hosting
 ```
 
 `form.php` in each module handles both **create** (no `?id`) and **edit** (`?id=5`).
 `delete.php` (and `tickets/archive.php`) only accept POST requests with a CSRF token and ask for confirmation first.
 
-**Upgrading an existing database:** run `database/migrations/2026_12_11_prefixed_codes_and_ticket_archive.sql` once (adds the code columns and ticket archiving). A fresh install only needs `database/csms_ws101.sql`.
+**Upgrading an existing database:** run `database/migrations/2026_12_11_prefixed_codes_and_ticket_archive.sql` once (adds the code columns and ticket archiving), then `database/migrations/2026_12_12_ticket_check_constraints.sql` (adds CHECK constraints on ticket cost and due date; its first query lists rows to fix first). A fresh install only needs `database/csms_ws101.sql`.
 
 ## Database (8 tables)
 

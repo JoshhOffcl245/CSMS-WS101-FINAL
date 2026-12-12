@@ -265,7 +265,7 @@ require __DIR__ . '/../../includes/header.php';
         </div>
 
         <?php if ($needsBefore && $canWork): ?>
-            <div class="alert alert-info" role="status"><strong>Before-repair photo needed.</strong> Upload a photo of the device as it came in, with the stage set to <strong>Before repair</strong>. The ticket cannot move to <strong>Diagnosing</strong> until one is saved.</div>
+            <div class="alert alert-info" role="status"><span><strong>Before-repair photo needed.</strong> Upload a photo of the device as it came in, with the stage set to <strong>Before repair</strong>. Videos do not count. The ticket cannot move to <strong>Diagnosing</strong> until one is saved.</span></div>
         <?php endif; ?>
         <?php if ($needsProof && $canWork): ?>
             <p class="muted small">Take a <strong>before</strong> photo when the device comes in, then add a photo or video of the finished repair. The ticket cannot be marked <strong>Ready for Pickup</strong> or <strong>Released</strong> without it.</p>
@@ -317,7 +317,7 @@ require __DIR__ . '/../../includes/header.php';
                         <strong>Take or choose photos / videos</strong>
                         <span class="drop-files" data-file-list></span>
                     </span>
-                    <small>Photos up to <?= format_bytes(proof_size_limit('photo')) ?> · Videos up to <?= format_bytes(proof_size_limit('video')) ?> · <?= MAX_PROOFS_PER_UPLOAD ?> files at a time</small>
+                    <small>Photos up to <?= format_bytes(proof_size_limit('photo')) ?> · Videos up to <?= format_bytes(proof_size_limit('video')) ?> · <?= MAX_PROOFS_PER_UPLOAD ?> files at a time · Before repair takes photos only</small>
                 </div>
                 <fieldset class="field segment-field">
                     <legend>Stage</legend>
